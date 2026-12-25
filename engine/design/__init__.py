@@ -1,3 +1,5 @@
+__all__ = []
+
 # Baja
 from .steel_profiles import (
     SteelProfile, WF_PROFILES, H_PROFILES,
@@ -59,3 +61,36 @@ from .comparison import (
     MaterialResult, ComparisonResult,
     compare_baja_vs_beton,
 )
+
+# v2.0 — Modul baru
+from .column_steel import (
+    SteelColumnInput, SteelColumnResult, design_steel_column,
+)
+from .portal_2d import (
+    PortalNode, PortalElement, PortalResult,
+    solve_portal_2d, build_simple_portal,
+)
+from .continuous_beam import (
+    ContinuousBeamInput, ContinuousBeamResult,
+    analyze_continuous_beam,
+)
+from .roof_steel import (
+    RoofInput, RoofResult, design_roof_truss,
+)
+from .deflection_check import (
+    DeflectionResult, check_deflection, SNI_LIMITS,
+)
+from .tutorial import (
+    TUTORIAL_CASES, get_tutorial_case, list_tutorial_cases,
+)
+
+__all__ += [
+    'SteelColumnInput', 'SteelColumnResult', 'design_steel_column',
+    'PortalNode', 'PortalElement', 'PortalResult',
+    'solve_portal_2d', 'build_simple_portal',
+    'ContinuousBeamInput', 'ContinuousBeamResult',
+    'analyze_continuous_beam',
+    'RoofInput', 'RoofResult', 'design_roof_truss',
+    'DeflectionResult', 'check_deflection', 'SNI_LIMITS',
+    'TUTORIAL_CASES', 'get_tutorial_case', 'list_tutorial_cases',
+]

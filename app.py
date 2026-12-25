@@ -5,7 +5,7 @@ Developer   : IZENTH LAB
 Creator     : Hayyu Abdillah Nurfaiz
 Contact     : hayyuabdillahnf@gmail.com
 AI Partner  : DeepSeek
-Version     : 1.0
+Version     : 2.0
 Copyright   : © 2026 IZENTH LAB. All rights reserved.
 """
 import streamlit as st
@@ -74,7 +74,7 @@ if not st.session_state['splash_shown']:
     """, unsafe_allow_html=True)
     col1, col2, col3 = st.columns([1, 1, 1])
     with col2:
-        if st.button("🚀 Mulai", use_container_width=True, type="primary"):
+        if st.button("🚀 Mulai", width="stretch", type="primary", key="btn_start"):
             st.session_state['splash_shown'] = True
             st.rerun()
     st.stop()
@@ -85,19 +85,20 @@ with st.sidebar:
     st.header(f"📋 {BRAND.product_name}")
     st.caption(f"*{BRAND.product_tagline}*")
     st.divider()
-    project = st.text_input("Nama proyek", "Auditorium Kampus")
-    designer = st.text_input("Perancang", "Mahasiswa Arsitektur")
+    project = st.text_input("Nama proyek", "Auditorium Kampus", key="sb_project")
+    designer = st.text_input("Perancang", "Mahasiswa Arsitektur", key="sb_designer")
     st.divider()
     st.subheader("⚡ Preset Cepat")
     from presets import PRESETS
     preset_key = st.selectbox(
         "Template", ['---'] + list(PRESETS.keys()),
         format_func=lambda k: '--- Pilih preset ---' if k == '---' else PRESETS[k]['name'],
+        key="sb_preset",
     )
     if preset_key != '---':
         preset = PRESETS[preset_key]
         st.info(f"**{preset['name']}**\n\n{preset['description']}")
-        if st.button("✅ Terapkan preset", use_container_width=True):
+        if st.button("✅ Terapkan preset", width="stretch", key="sb_apply_preset"):
             st.session_state['preset_beam'] = preset['beam']
             st.session_state['preset_truss'] = preset['truss']
             st.success("Preset diterapkan!")
@@ -107,7 +108,7 @@ with st.sidebar:
     n = len(st.session_state.get('results', []))
     if n > 0:
         st.caption(f"**{n}** hasil tersimpan")
-        if st.button("🗑️ Hapus semua", use_container_width=True):
+        if st.button("🗑️ Hapus semua", width="stretch", key="sb_clear"):
             st.session_state['results'] = []
             st.rerun()
         from engine.drawing.export import export_to_pdf, export_to_excel
@@ -115,7 +116,8 @@ with st.sidebar:
             pdf_bytes = export_to_pdf(project, designer, st.session_state['results'])
             st.download_button("📄 Download PDF", data=pdf_bytes,
                                file_name=f"zarchstruc_{project.replace(' ','_')}.pdf",
-                               mime="application/pdf", use_container_width=True)
+                               mime="application/pdf", width="stretch",
+                               key="sb_dl_pdf")
         except Exception as e:
             st.error(f"PDF error: {e}")
         try:
@@ -123,7 +125,7 @@ with st.sidebar:
             st.download_button("📊 Download Excel", data=xlsx_bytes,
                                file_name=f"zarchstruc_{project.replace(' ','_')}.xlsx",
                                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                               use_container_width=True)
+                               width="stretch", key="sb_dl_xlsx")
         except Exception as e:
             st.error(f"Excel error: {e}")
     else:
@@ -131,7 +133,7 @@ with st.sidebar:
     st.divider()
     st.caption(f"**{BRAND.product_name}** v{BRAND.version}")
     st.caption(BRAND.footer_text())
-    if st.button("🔄 Reset sesi", use_container_width=True):
+    if st.button("🔄 Reset sesi", width="stretch", key="sb_reset"):
         for k in list(st.session_state.keys()):
             del st.session_state[k]
         st.rerun()
@@ -141,11 +143,59 @@ with st.sidebar:
 st.title(f"🏗️ {BRAND.product_name}")
 st.markdown(f"*{BRAND.subtitle}*  \n**{BRAND.product_tagline}**")
 
-tab_beam, tab_truss, tab_beton, tab_whatif, tab_intuition, tab_options, tab_compare, tab_about = st.tabs([
-    "🔷 Baja — Balok", "🔺 Baja — Truss", "🔶 Beton",
-    "🧪 What-If Lab", "💡 Aturan Praktis", "🎯 Pilihan Desain",
-    "⚖️ Banding Material", "ℹ️ Tentang"
+tab_bangunan, tab_beam, tab_truss, tab_beton, tab_kolom_baja, tab_whatif, tab_intuition, tab_options, tab_compare, tab_tutorial, tab_about = st.tabs([
+    "🏢 Bangunan", "🔷 Baja — Balok", "🔺 Baja — Truss", "🔶 Beton",
+    "🏛️ Kolom Baja", "🧪 What-If", "💡 Aturan Praktis",
+    "🎯 Pilihan Desain", "⚖️ Banding Material",
+    "📚 Tutorial", "ℹ️ Tentang"
 ])
+
+
+# === TAB BANGUNAN (PORTAL 2D) ===
+with tab_bangunan:
+    from engine.design import solve_portal_2d, build_simple_portal
+    st.markdown("### 🏢 Analisis Portal 2D")
+    st.caption("Rangka kaku 2D dari gedung kantor/hunian sederhana.")
+
+    col_in, col_out = st.columns([1, 1.5])
+    with col_in:
+        st.markdown("**Geometri**")
+        n_bays = st.number_input("Jumlah bentang", 1, 6, 2, 1, key="bg_nbays")
+        n_floors = st.number_input("Jumlah lantai", 1, 6, 2, 1, key="bg_nfloors")
+        bay = st.number_input("Lebar bentang (m)", 3.0, 15.0, 6.0, 0.5, key="bg_bay")
+        H_floor = st.number_input("Tinggi lantai (m)", 2.5, 6.0, 3.5, 0.25, key="bg_Hfloor")
+        st.markdown("**Material & Penampang**")
+        mat = st.selectbox("Mutu baja", ["BJ37", "BJ41", "BJ50"], index=1, key="bg_mat")
+        beam_prof = st.selectbox("Balok WF", ["WF300x150x6.5x9", "WF400x200x8x13",
+                                              "WF500x200x10x16"], index=1, key="bg_beam")
+        col_prof = st.selectbox("Kolom H", ["H200x200x8x12", "H250x250x9x14",
+                                            "H300x300x10x15"], index=1, key="bg_col")
+        w_floor = st.number_input("Beban lantai (kN/m)", 1.0, 60.0, 15.0, 1.0, key="bg_wfloor")
+
+    with col_out:
+        with st.spinner("Menghitung portal..."):
+            try:
+                nodes, elements = build_simple_portal(
+                    int(n_bays), int(n_floors),
+                    float(bay), float(H_floor),
+                    beam_prof, col_prof, mat, float(w_floor))
+                result = solve_portal_2d(nodes, elements)
+                st.success(f"✅ {result.message}")
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("M max", f"{result.max_M_kNm:.1f} kN·m")
+                m2.metric("V max", f"{result.max_V_kN:.1f} kN")
+                m3.metric("N max", f"{result.max_N_kN:.1f} kN")
+                m4.metric("δ max", f"{result.max_disp_mm:.1f} mm")
+                st.info(
+                    f"**Total node:** {result.n_nodes}, "
+                    f"**elemen:** {result.n_elements}\n\n"
+                    f"**Gunakan M max** untuk desain balok, "
+                    f"**N max** untuk desain kolom."
+                )
+                with st.expander("🔬 Reaksi tumpuan"):
+                    st.json(result.reactions)
+            except Exception as e:
+                st.error(f"Error: {e}")
 
 
 # === TAB 1: BAJA BALOK ===
@@ -166,18 +216,20 @@ with tab_beam:
     col_in, col_out = st.columns([1, 1.3])
     with col_in:
         st.subheader("🔧 Input Desain")
-        L = st.slider("Bentang (m)", 6.0, 40.0, float(dL), 0.5)
-        w = st.number_input("Beban merata (kN/m)", 1.0, 50.0, float(dw), 0.5)
+        L = st.slider("Bentang (m)", 6.0, 40.0, float(dL), 0.5, key="beam_L")
+        w = st.number_input("Beban merata (kN/m)", 1.0, 50.0, float(dw), 0.5, key="beam_w")
         grade = st.selectbox("Mutu baja", ["BJ37", "BJ41", "BJ50", "A992"],
-                             index=["BJ37", "BJ41", "BJ50", "A992"].index(dg))
-        bracing = st.slider("Jarak bracing (m)", 1.0, 40.0, float(db), 0.5)
-        Cb = st.slider("Cb", 1.0, 2.0, 1.0, 0.05)
+                             index=["BJ37", "BJ41", "BJ50", "A992"].index(dg),
+                             key="beam_grade")
+        bracing = st.slider("Jarak bracing (m)", 1.0, 40.0, float(db), 0.5, key="beam_bracing")
+        Cb = st.slider("Cb", 1.0, 2.0, 1.0, 0.05, key="beam_cb")
         st.divider()
-        mode = st.radio("Mode", ["🤖 Auto", "🔍 Cek profil tertentu"], horizontal=True)
+        mode = st.radio("Mode", ["🤖 Auto", "🔍 Cek profil tertentu"],
+                        horizontal=True, key="beam_mode")
         profile_manual = None
         if mode == "🔍 Cek profil tertentu":
             all_names = list_profiles() + list(ALL_EXTRA_PROFILES.keys())
-            profile_manual = st.selectbox("Pilih profil", all_names)
+            profile_manual = st.selectbox("Pilih profil", all_names, key="beam_profile")
 
     with col_out:
         st.subheader("📊 Hasil")
@@ -243,17 +295,21 @@ with tab_truss:
                           format_func=lambda x: {
                               'pratt': 'Pratt — efisien',
                               'howe': 'Howe — diagonal tekan',
-                              'warren': 'Warren — zigzag'}[x])
-        L_t = st.slider("Bentang (m)", 8.0, 60.0, float(dLt), 1.0)
-        H_t = st.slider("Tinggi (m)", 1.5, 10.0, float(dHt), 0.25)
-        n_panels = st.slider("Panel", 4, 20, int(dnp), 1)
-        w_t = st.number_input("Beban (kN/m)", 1.0, 100.0, float(dwt), 0.5)
+                              'warren': 'Warren — zigzag'}[x],
+                          key="truss_type")
+        L_t = st.slider("Bentang (m)", 8.0, 60.0, float(dLt), 1.0, key="truss_L")
+        H_t = st.slider("Tinggi (m)", 1.5, 10.0, float(dHt), 0.25, key="truss_H")
+        n_panels = st.slider("Panel", 4, 20, int(dnp), 1, key="truss_panels")
+        w_t = st.number_input("Beban (kN/m)", 1.0, 100.0, float(dwt), 0.5, key="truss_w")
         grades_list = ["BJ37", "BJ41", "BJ50", "A992"]
-        grade_t = st.selectbox("Mutu", grades_list, index=grades_list.index(dgt), key="truss_grade")
+        grade_t = st.selectbox("Mutu", grades_list, index=grades_list.index(dgt),
+                               key="truss_grade")
         prof_list = ["SHS", "RHS", "WF", "H"]
-        ptype = st.selectbox("Tipe profil", prof_list, index=prof_list.index(dpt))
+        ptype = st.selectbox("Tipe profil", prof_list, index=prof_list.index(dpt),
+                             key="truss_profile_type")
         st.divider()
-        compare_mode = st.checkbox("📊 Bandingkan semua tipe", value=False)
+        compare_mode = st.checkbox("📊 Bandingkan semua tipe", value=False,
+                                   key="truss_compare")
 
     with col_out:
         st.subheader("📊 Hasil")
@@ -317,7 +373,7 @@ with tab_truss:
                                  'δ (mm)': f"{r.max_deflection_mm:.1f}",
                                  'Baja (kg)': f"{r.total_steel_kg:.0f}",
                                  'Status': r.status})
-                st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
 
 # === TAB 3: BETON ===
@@ -406,6 +462,61 @@ with tab_beton:
             })
 
 
+# === TAB KOLOM BAJA ===
+with tab_kolom_baja:
+    from engine.design import SteelColumnInput, design_steel_column
+    from engine.design.steel_profiles_ext import ALL_EXTRA_PROFILES
+    from engine.design.steel_profiles import list_profiles
+
+    st.markdown("### 🏛️ Kolom Baja (Tekan + Momen)")
+    col_in, col_out = st.columns([1, 1.5])
+    with col_in:
+        all_cols = list_profiles('H') + [
+            k for k, v in ALL_EXTRA_PROFILES.items()
+            if v.profile_type in ('H', 'SHS')
+        ]
+        col_prof = st.selectbox("Profil kolom", all_cols, key="colb_profile")
+        grade = st.selectbox("Mutu baja", ["BJ37", "BJ41", "BJ50"], index=1, key="colb_grade")
+        Pu = st.number_input("Beban aksial Pu (kN)", 50.0, 5000.0, 500.0, 50.0, key="colb_pu")
+        Mu = st.number_input("Momen Mu (kN·m)", 0.0, 500.0, 50.0, 5.0, key="colb_mu")
+        L = st.number_input("Tinggi kolom (m)", 2.0, 12.0, 4.0, 0.5, key="colb_L")
+        K = st.slider("K (faktor panjang efektif)", 0.5, 2.0, 1.0, 0.1, key="colb_K")
+    with col_out:
+        with st.spinner("Menghitung kolom..."):
+            try:
+                res = design_steel_column(SteelColumnInput(
+                    profile_name=col_prof,
+                    material_grade=grade,
+                    Pu_kN=Pu, Mu_kNm=Mu, K=K, L_mm=L*1000,
+                ))
+                if res.status == 'OK':
+                    st.success(f"✅ {res.message}")
+                else:
+                    st.error(f"❌ {res.message}")
+                m1, m2, m3 = st.columns(3)
+                m1.metric("Pu", f"{Pu:.0f} kN")
+                m2.metric("Mu", f"{Mu:.0f} kN·m")
+                m3.metric("KL/r", f"{res.KL_r:.1f}")
+                m4, m5, m6 = st.columns(3)
+                m4.metric("φPn", f"{res.phi_Pn_kN:.0f} kN")
+                m5.metric("φMn", f"{res.phi_Mn_kNm:.0f} kN·m")
+                m6.metric("Interaksi", f"{res.interaction:.2f}")
+                st.code(res.explanation, language=None)
+                add_result({
+                    'type': 'column_steel',
+                    'title': f'Kolom Baja — {col_prof}',
+                    'inputs': {'Profil': col_prof, 'Mutu': grade,
+                               'Pu': Pu, 'Mu': Mu, 'L': L},
+                    'outputs': {'KL/r': f'{res.KL_r:.1f}',
+                                'φPn': f'{res.phi_Pn_kN:.0f}',
+                                'Interaksi': f'{res.interaction:.2f}'},
+                    'status': res.status,
+                    'explanation': res.explanation,
+                })
+            except Exception as e:
+                st.error(f"Error: {e}")
+
+
 # === TAB 4: WHAT-IF ===
 with tab_whatif:
     from engine.design import analyze_sensitivity, sweep_around
@@ -417,8 +528,8 @@ with tab_whatif:
     with ci:
         wi_L = st.slider("Bentang (m)", 10.0, 30.0, 24.0, 1.0, key="wi_L")
         wi_w = st.number_input("Beban (kN/m)", 5.0, 40.0, 15.0, 1.0, key="wi_w")
-        wi_g = st.selectbox("Mutu baja", ["BJ37", "BJ41", "BJ50"], index=1)
-        wi_p = st.selectbox("Parameter sweep", ["bentang", "beban"])
+        wi_g = st.selectbox("Mutu baja", ["BJ37", "BJ41", "BJ50"], index=1, key="wi_grade")
+        wi_p = st.selectbox("Parameter sweep", ["bentang", "beban"], key="wi_param")
     with co:
         if wi_p == 'bentang':
             def func(x):
@@ -469,14 +580,16 @@ with tab_intuition:
                                   'truss': '🔺 Truss Baja',
                                   'beam_steel': '🔷 Balok Baja',
                                   'beam_rc': '🔶 Balok Beton',
-                                  'column_steel': '🏛️ Kolom Baja'}[x])
+                                  'column_steel': '🏛️ Kolom Baja'}[x],
+                              key="rot_element")
         if rot_el == 'column_steel':
-            rot_span = st.slider("Tinggi (m)", 2.0, 12.0, 4.0, 0.5)
-            rot_load = st.number_input("Beban (kN)", 100, 5000, 500, 50)
+            rot_span = st.slider("Tinggi (m)", 2.0, 12.0, 4.0, 0.5, key="rot_height")
+            rot_load = st.number_input("Beban (kN)", 100, 5000, 500, 50, key="rot_load")
         else:
-            rot_span = st.slider("Bentang (m)", 3.0, 40.0, 15.0, 1.0)
+            rot_span = st.slider("Bentang (m)", 3.0, 40.0, 15.0, 1.0, key="rot_span")
             rot_load = 500
-        rot_mat = st.selectbox("Material", ["BJ37", "BJ41", "BJ50", "K-300"], index=1)
+        rot_mat = st.selectbox("Material", ["BJ37", "BJ41", "BJ50", "K-300"],
+                               index=1, key="rot_material")
     with co:
         r = rule_of_thumb(rot_el, rot_span, material=rot_mat, load_kN=rot_load)
         m1, m2, m3 = st.columns(3)
@@ -497,11 +610,12 @@ with tab_options:
         opt_el = st.selectbox("Elemen", ["truss", "beam_steel"],
                               format_func=lambda x: {
                                   'truss': '🔺 Truss Baja',
-                                  'beam_steel': '🔷 Balok Baja'}[x])
-        opt_L = st.slider("Bentang (m)", 8.0, 40.0, 24.0, 1.0)
-        opt_w = st.number_input("Beban (kN/m)", 5.0, 50.0, 15.0, 1.0)
-        opt_g = st.selectbox("Mutu", ["BJ37", "BJ41", "BJ50"], index=1)
-        opt_H = st.slider("Tinggi ref (m)", 1.5, 8.0, 3.0, 0.25) if opt_el == 'truss' else None
+                                  'beam_steel': '🔷 Balok Baja'}[x],
+                              key="opt_element")
+        opt_L = st.slider("Bentang (m)", 8.0, 40.0, 24.0, 1.0, key="opt_L")
+        opt_w = st.number_input("Beban (kN/m)", 5.0, 50.0, 15.0, 1.0, key="opt_w")
+        opt_g = st.selectbox("Mutu", ["BJ37", "BJ41", "BJ50"], index=1, key="opt_grade")
+        opt_H = st.slider("Tinggi ref (m)", 1.5, 8.0, 3.0, 0.25, key="opt_H") if opt_el == 'truss' else None
     with co:
         with st.spinner("Menghitung pilihan..."):
             if opt_el == 'truss':
@@ -539,7 +653,7 @@ with tab_options:
                      'Baja (kg)': f"{o.total_steel_kg:.0f}",
                      'δ (mm)': f"{o.deflection_mm:.1f}",
                      'Status': o.status} for o in opts.options]
-            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
 
 # === TAB 7: BANDING MATERIAL ===
@@ -548,10 +662,10 @@ with tab_compare:
     st.markdown("### ⚖️ Banding Material — Baja vs Beton")
     ci, co = st.columns([1, 2.5])
     with ci:
-        cL = st.slider("Bentang (m)", 6.0, 30.0, 12.0, 1.0)
-        cw = st.number_input("Beban (kN/m)", 5.0, 40.0, 15.0, 1.0)
+        cL = st.slider("Bentang (m)", 6.0, 30.0, 12.0, 1.0, key="cmp_L")
+        cw = st.number_input("Beban (kN/m)", 5.0, 40.0, 15.0, 1.0, key="cmp_w")
         cg = st.selectbox("Mutu baja", ["BJ37", "BJ41", "BJ50"], index=1, key="cmp_grade")
-        cfc = st.selectbox("f'c", [20, 25, 30, 35], index=1)
+        cfc = st.selectbox("f'c", [20, 25, 30, 35], index=1, key="cmp_fc")
     with co:
         with st.spinner("Membandingkan..."):
             try:
@@ -586,6 +700,30 @@ with tab_compare:
                     m3.metric("Defleksi", f"{b.deflection_mm:.1f} mm")
                     m4.metric("Waktu", f"{b.construction_time_days} hari")
                     st.caption(f"Estetika: {'⭐'*b.aesthetic_score}")
+
+
+# === TAB TUTORIAL ===
+with tab_tutorial:
+    from engine.design import TUTORIAL_CASES
+    st.markdown("### 📚 Kasus Contoh — Panduan untuk Mahasiswa")
+    st.caption("Pilih kasus, ikuti langkahnya, lihat hasilnya.")
+
+    case_key = st.selectbox(
+        "Pilih kasus",
+        list(TUTORIAL_CASES.keys()),
+        format_func=lambda k: TUTORIAL_CASES[k]['title'],
+        key="tutorial_case",
+    )
+    case = TUTORIAL_CASES[case_key]
+
+    st.markdown(f"#### {case['title']}")
+    st.markdown(case['description'])
+    st.divider()
+    st.markdown("**📋 Langkah-langkah:**")
+    for step in case['steps']:
+        st.markdown(f"- {step}")
+    st.divider()
+    st.info("💡 **Tips:** " + " ".join(case['tips']))
 
 
 # === TAB 8: TENTANG ===
