@@ -5,7 +5,7 @@ Developer   : IZENTH LAB
 Creator     : Hayyu Abdillah Nurfaiz
 Contact     : hayyuabdillahnf@gmail.com
 AI Partner  : DeepSeek
-Version     : 2.0
+Version     : 2.1 candidate
 Copyright   : © 2026 IZENTH LAB. All rights reserved.
 """
 import streamlit as st
@@ -105,31 +105,7 @@ with st.sidebar:
 
     st.divider()
     st.subheader("📤 Export Hasil")
-    n = len(st.session_state.get('results', []))
-    if n > 0:
-        st.caption(f"**{n}** hasil tersimpan")
-        if st.button("🗑️ Hapus semua", width="stretch", key="sb_clear"):
-            st.session_state['results'] = []
-            st.rerun()
-        from engine.drawing.export import export_to_pdf, export_to_excel
-        try:
-            pdf_bytes = export_to_pdf(project, designer, st.session_state['results'])
-            st.download_button("📄 Download PDF", data=pdf_bytes,
-                               file_name=f"zarchstruc_{project.replace(' ','_')}.pdf",
-                               mime="application/pdf", width="stretch",
-                               key="sb_dl_pdf")
-        except Exception as e:
-            st.error(f"PDF error: {e}")
-        try:
-            xlsx_bytes = export_to_excel(project, designer, st.session_state['results'])
-            st.download_button("📊 Download Excel", data=xlsx_bytes,
-                               file_name=f"zarchstruc_{project.replace(' ','_')}.xlsx",
-                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                               width="stretch", key="sb_dl_xlsx")
-        except Exception as e:
-            st.error(f"Excel error: {e}")
-    else:
-        st.caption("Belum ada hasil. Jalankan analisa dulu.")
+    export_slot = st.container()
     st.divider()
     st.caption(f"**{BRAND.product_name}** v{BRAND.version}")
     st.caption(BRAND.footer_text())
@@ -142,6 +118,7 @@ with st.sidebar:
 # === HEADER ===
 st.title(f"🏗️ {BRAND.product_name}")
 st.markdown(f"*{BRAND.subtitle}*  \n**{BRAND.product_tagline}**")
+st.warning("Kandidat edukasi v2.1 — hasil preliminary, bukan verifikasi SNI lengkap atau desain konstruksi.")
 
 tab_bangunan, tab_beam, tab_truss, tab_beton, tab_kolom_baja, tab_whatif, tab_intuition, tab_options, tab_compare, tab_tutorial, tab_about = st.tabs([
     "🏢 Bangunan", "🔷 Baja — Balok", "🔺 Baja — Truss", "🔶 Beton",
@@ -217,11 +194,12 @@ with tab_beam:
     with col_in:
         st.subheader("🔧 Input Desain")
         L = st.slider("Bentang (m)", 6.0, 40.0, float(dL), 0.5, key="beam_L")
-        w = st.number_input("Beban merata (kN/m)", 1.0, 50.0, float(dw), 0.5, key="beam_w")
+        w = st.number_input("Beban ultimate (kN/m)", 1.0, 50.0, float(dw), 0.5, key="beam_w")
+        w_service = st.number_input("Beban layan (kN/m; contoh, isi sesuai proyek)", 0.0, 100.0, float(dw), 0.5, key="beam_service")
         grade = st.selectbox("Mutu baja", ["BJ37", "BJ41", "BJ50", "A992"],
                              index=["BJ37", "BJ41", "BJ50", "A992"].index(dg),
                              key="beam_grade")
-        bracing = st.slider("Jarak bracing (m)", 1.0, 40.0, float(db), 0.5, key="beam_bracing")
+        bracing = st.slider("Jarak bracing (m)", 1.0, L, min(float(db), L), 0.5, key="beam_bracing")
         Cb = st.slider("Cb", 1.0, 2.0, 1.0, 0.05, key="beam_cb")
         st.divider()
         mode = st.radio("Mode", ["🤖 Auto", "🔍 Cek profil tertentu"],
@@ -236,9 +214,9 @@ with tab_beam:
         Mu = w * L**2 / 8
         if mode.startswith("🤖"):
             with st.spinner("Mencari profil..."):
-                name, res = find_lightest_beam_flexure(Mu, grade, bracing * 1000, 'WF')
+                name, res = find_lightest_beam_flexure(Mu, grade, bracing * 1000, 'WF', span_mm=L*1000, service_udl_kN_per_m=w_service, Cb=Cb)
         else:
-            res = design_flexure(FlexureInput(profile_manual, grade, Mu, bracing * 1000, Cb))
+            res = design_flexure(FlexureInput(profile_manual, grade, Mu, bracing * 1000, Cb, span_mm=L*1000, service_udl_kN_per_m=w_service))
             name = profile_manual
 
         if res is None:
@@ -262,7 +240,7 @@ with tab_beam:
             st.code(res.explanation, language=None)
             add_result({
                 'type': 'beam', 'title': f'Balok Baja — {name}',
-                'inputs': {'Bentang': L, 'Beban': w, 'Mutu': grade},
+                'inputs': {'Bentang': L, 'Beban ultimate': w, 'Beban layan': w_service, 'Bracing': bracing, 'Mutu': grade},
                 'outputs': {'Profil': name, 'Mu': f'{Mu:.1f}',
                             'φMn': f'{res.phi_Mn_kNm:.1f}',
                             'Defleksi': f'{res.delta_mm:.1f} mm'},
@@ -405,29 +383,37 @@ with tab_beton:
             Vu_rc = w_rc * L_rc / 2
             with st.spinner("Mendesain..."):
                 flex = design_beam_flexure(FlexureInputRC(b_rc, h_rc, fc_rc, fy_rc, Mu_rc, cover_rc, 10, 22))
-                shear = design_beam_shear(ShearInput(b_rc, h_rc, fc_rc, fy_rc, Vu_rc, flex.d_mm, 10, 2))
-            if flex.status == 'OK' and shear.status == 'OK':
-                st.success(f"✅ AMAN — {flex.bars['n']}D{flex.bars['d']} + D10-{int(shear.s_used_mm)}")
+                shear = design_beam_shear(ShearInput(b_rc, h_rc, fc_rc, fy_rc, Vu_rc, flex.d_mm, 10, 2)) if flex.d_mm > 0 else None
+            ok = flex.status == 'OK' and shear is not None and shear.status == 'OK'
+            bars_text = f"{flex.bars['n']}D{flex.bars['d']}" if flex.bars else "Tidak tersedia"
+            links_text = f"D10-{int(shear.s_used_mm)}" if shear is not None and shear.status == 'OK' else "Tidak tersedia"
+            if ok:
+                st.success(f"OK (preliminary) — {bars_text} + {links_text}")
             else:
-                st.error("❌ NG")
+                st.error(f"NG — {flex.message}; {shear.message if shear is not None else 'Geser belum dihitung'}")
             m1, m2, m3 = st.columns(3)
             m1.metric("Mu", f"{Mu_rc:.1f}")
             m2.metric("φMn", f"{flex.phiMn_kNm:.1f}")
             m3.metric("Vu", f"{Vu_rc:.1f}")
             st.markdown(draw_beam_with_load(L_rc, w_rc, f"Balok {int(b_rc)}×{int(h_rc)}"),
                         unsafe_allow_html=True)
-            st.markdown(draw_rc_beam_section(
-                b_rc, h_rc, flex.bars['n'], flex.bars['d'],
-                flex.bars['n'], flex.bars['d'], 10, cover_rc,
-                title=f"Penampang {int(b_rc)}×{int(h_rc)} — {flex.bars['n']}D{flex.bars['d']}"),
-                unsafe_allow_html=True)
+            if ok:
+                st.markdown(draw_rc_beam_section(
+                    b_rc, h_rc, flex.bars['n'], flex.bars['d'],
+                    flex.bars['n'], flex.bars['d'], 10, cover_rc,
+                    title=f"Skema preliminary {int(b_rc)}×{int(h_rc)} — {bars_text}"),
+                    unsafe_allow_html=True)
+            else:
+                st.caption("Skema tulangan tidak ditampilkan karena pemeriksaan belum memenuhi.")
+            # Replace the current RC result instead of retaining a stale OK when dimensions change.
+            st.session_state['results'] = [r for r in st.session_state['results'] if r.get('type') != 'beam_rc']
             add_result({
                 'type': 'beam_rc', 'title': f'Balok Beton {int(b_rc)}×{int(h_rc)}',
-                'inputs': {'Bentang': L_rc, 'f\'c': fc_rc, 'fy': fy_rc, 'Beban': w_rc},
-                'outputs': {'Tulangan': f"{flex.bars['n']}D{flex.bars['d']}",
-                            'Sengkang': f'D10-{int(shear.s_used_mm)}',
-                            'φMn': f'{flex.phiMn_kNm:.1f}', 'φVn': f'{shear.phiVn_kN:.1f}'},
-                'status': 'OK', 'explanation': f"Balok {int(b_rc)}×{int(h_rc)} OK",
+                'inputs': {'Bentang': L_rc, "f'c": fc_rc, 'fy': fy_rc, 'Beban': w_rc},
+                'outputs': {'Tulangan': bars_text, 'Sengkang': links_text,
+                            'φMn': f'{flex.phiMn_kNm:.1f}', 'φVn': f'{shear.phiVn_kN:.1f}' if shear else 'Tidak tersedia'},
+                'status': 'OK' if ok else 'NG',
+                'explanation': f"{flex.message}; {shear.message if shear else 'Geser belum dihitung'}",
             })
     with sub2:
         ci, co = st.columns([1, 1.3])
@@ -734,7 +720,7 @@ with tab_about:
     st.markdown(f"""
     **Filosofi:**
     - 📖 Bahasa manusiawi — bukan rumus mentah
-    - 🎯 Sesuai SNI — bisa dipertanggungjawabkan
+    - 🎯 Referensi SNI — belum tervalidasi seluruhnya
     - 💡 Rule of thumb — orientasi awal
     - 🧪 What-if — sebab-akibat struktural
     - 🎯 Pilihan desain — spektrum trade-off
@@ -753,3 +739,31 @@ with tab_about:
 
 st.divider()
 st.caption(f"Proyek: **{project}** · Perancang: **{designer}** · {BRAND.product_name} v{BRAND.version}")
+
+# Export current-run results after all calculations (same run).
+with export_slot:
+    n = len(st.session_state.get('results', []))
+    if n > 0:
+        st.caption(f"**{n}** hasil tersimpan")
+        if st.button("🗑️ Hapus semua", width="stretch", key="sb_clear"):
+            st.session_state['results'] = []
+            st.rerun()
+        from engine.drawing.export import export_to_pdf, export_to_excel
+        try:
+            pdf_bytes = export_to_pdf(project, designer, st.session_state['results'])
+            st.download_button("📄 Download PDF", data=pdf_bytes,
+                               file_name=f"zarchstruc_{project.replace(' ','_')}.pdf",
+                               mime="application/pdf", width="stretch",
+                               key="sb_dl_pdf")
+        except Exception as e:
+            st.error(f"PDF error: {e}")
+        try:
+            xlsx_bytes = export_to_excel(project, designer, st.session_state['results'])
+            st.download_button("📊 Download Excel", data=xlsx_bytes,
+                               file_name=f"zarchstruc_{project.replace(' ','_')}.xlsx",
+                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                               width="stretch", key="sb_dl_xlsx")
+        except Exception as e:
+            st.error(f"Excel error: {e}")
+    else:
+        st.caption("Belum ada hasil. Jalankan analisa dulu.")

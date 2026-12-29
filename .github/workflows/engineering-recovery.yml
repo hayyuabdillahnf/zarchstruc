@@ -1,0 +1,39 @@
+name: Engineering Recovery QA
+on:
+  push:
+    branches:
+      - 'recovery/zarchstruc-v2.1*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install application dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Syntax and existing imports
+        run: |
+          python -m compileall -q engine app.py brand.py tests
+          python verify_all.py
+      - name: Analytical benchmark and Streamlit smoke
+        run: python -m pytest -vv tests/test_engine_recovery.py tests/test_app_recovery.py
+  opensees:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install external solver
+        run: python -m pip install -r requirements.txt openseespy
+      - name: Verify native dependency
+        run: python -c "import openseespy.opensees as ops; print(ops.version())"
+      - name: Independent comparison
+        run: python -m pytest -vv tests/test_opensees_recovery.py

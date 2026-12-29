@@ -14,6 +14,8 @@ class FlexureInput:
     rts_mm: float = None
     J_mm4: float = None
     ho_mm: float = None
+    span_mm: float = None
+    service_udl_kN_per_m: float = None
 
 
 @dataclass
@@ -67,6 +69,11 @@ def design_flexure(inp: FlexureInput) -> FlexureResult:
     Fy, E = mat['fy'], mat['E']
     Mu = abs(inp.Mu_kNm)
     Lb = inp.Lb_mm
+    span = Lb if inp.span_mm is None else inp.span_mm
+    if not all(math.isfinite(v) for v in (Mu,Lb,span,inp.Cb)) or not 0 < Lb <= span or inp.Cb <= 0:
+        raise ValueError('Bentang, bracing, Cb atau Mu tidak valid')
+    if inp.service_udl_kN_per_m is not None and (not math.isfinite(inp.service_udl_kN_per_m) or inp.service_udl_kN_per_m < 0):
+        raise ValueError('Beban layan harus finite dan >= 0')
 
     Zx, Sx = prof.Zx_mm3, prof.Sx_mm3
     ry, bf, tf = prof.ry_mm, prof.b_mm, prof.tf_mm
@@ -106,14 +113,16 @@ def design_flexure(inp: FlexureInput) -> FlexureResult:
     Vn = 0.6 * Fy * Aw * Cv / 1000.0
     phi_Vn = PHI['shear'] * Vn
 
-    Vu = 2 * Mu / (Lb / 1000.0) if Lb > 0 else 0
+    # Simply supported uniform load: Vu = wL/2 = 4Mu/L.
+    Vu = 4 * Mu / (span / 1000.0)
 
-    L_m = Lb / 1000.0
-    w_service = 8 * Mu / (L_m**2) if L_m > 0 else 0
+    L_m = span / 1000.0
+    # Backward compatibility: without independent service load this is illustrative only.
+    w_service = 8 * Mu / L_m**2 if inp.service_udl_kN_per_m is None else inp.service_udl_kN_per_m
     Ix = prof.Ix_mm4
-    delta = 5 * w_service * (Lb**4) / (384 * E * Ix)
-    L_over_delta = Lb / delta if delta > 0 else float('inf')
-    delta_limit = Lb / 240.0
+    delta = 5 * w_service * span**4 / (384 * E * Ix)
+    L_over_delta = span / delta if delta > 0 else float('inf')
+    delta_limit = span / 240.0
     delta_ok = delta <= delta_limit
 
     ratio_moment = Mu / phi_Mn if phi_Mn > 0 else float('inf')
@@ -137,7 +146,9 @@ def design_flexure(inp: FlexureInput) -> FlexureResult:
         f"Mode LTB: {ltb_mode.upper()}\n"
         f"φMn = {phi_Mn:.1f} kN·m, φVn = {phi_Vn:.1f} kN\n"
         f"δ = {delta:.1f} mm (L/{L_over_delta:.0f}), batas L/240\n"
-        f"Status: {'AMAN' if status=='OK' else 'NG'}"
+        f"Status preliminary: {status}\n"
+        f"Bentang={span:.0f} mm; beban layan={w_service:.2f} kN/m. "
+        + ("Beban layan ilustratif dari Mu." if inp.service_udl_kN_per_m is None else "Beban layan independen.")
     )
 
     return FlexureResult(
@@ -154,7 +165,7 @@ def design_flexure(inp: FlexureInput) -> FlexureResult:
     )
 
 
-def find_lightest_beam_flexure(Mu_kNm, material_grade, Lb_mm, profile_group='WF'):
+def find_lightest_beam_flexure(Mu_kNm, material_grade, Lb_mm, profile_group='WF', *, span_mm=None, service_udl_kN_per_m=None, Cb=1.0):
     from .steel_profiles import WF_PROFILES
     from .steel_profiles_ext import WF_LARGE
     if profile_group == 'WF':
@@ -165,7 +176,7 @@ def find_lightest_beam_flexure(Mu_kNm, material_grade, Lb_mm, profile_group='WF'
     best_result = None
     for name in candidates:
         try:
-            r = design_flexure(FlexureInput(name, material_grade, Mu_kNm, Lb_mm))
+            r = design_flexure(FlexureInput(name, material_grade, Mu_kNm, Lb_mm, Cb, span_mm=span_mm, service_udl_kN_per_m=service_udl_kN_per_m))
         except Exception:
             continue
         if r.status == 'OK':

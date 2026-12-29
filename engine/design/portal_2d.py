@@ -42,144 +42,122 @@ class PortalResult:
 
 
 def solve_portal_2d(nodes, elements, nodal_loads=None):
-    nodal_loads = nodal_loads or {}
+    """Linear elastic 2D frame, units kN/m/kPa.
+
+    Member w is signed in local +y (gravity on left-to-right horizontal
+    members is negative). No releases, second-order, or nonlinear effects.
+    """
+    nodes, elements = list(nodes), list(elements)
+    nodal_loads = {} if nodal_loads is None else nodal_loads
+    if not nodes or not elements:
+        raise ValueError("Model harus memiliki node dan elemen")
     node_idx = {n.id: i for i, n in enumerate(nodes)}
+    if len(node_idx) != len(nodes) or len({e.id for e in elements}) != len(elements):
+        raise ValueError("ID node/elemen duplikat")
+    if any(not np.all(np.isfinite([n.x, n.y])) for n in nodes):
+        raise ValueError("Koordinat node tidak valid")
+    if any(not isinstance(v, (bool, np.bool_)) for n in nodes for v in (n.fix_x, n.fix_y, n.fix_r)):
+        raise ValueError("Tumpuan harus boolean")
+    connected = set()
     n_dof = len(nodes) * 3
     K = np.zeros((n_dof, n_dof))
     F = np.zeros(n_dof)
-
+    records = []
     for el in elements:
-        n1 = nodes[node_idx[el.n1]]
-        n2 = nodes[node_idx[el.n2]]
-        dx, dy = n2.x - n1.x, n2.y - n1.y
-        L = np.hypot(dx, dy)
-        c, s = dx / L, dy / L
-
-        E, A, I = el.E_kPa, el.A_m2, el.I_m4
-        EA_L = E * A / L
-        EI_L3 = E * I / L**3
-        EI_L2 = E * I / L**2
-        EI_L = E * I / L
-
-        k_local = np.array([
-            [EA_L, 0, 0, -EA_L, 0, 0],
-            [0, 12*EI_L3, 6*EI_L2, 0, -12*EI_L3, 6*EI_L2],
-            [0, 6*EI_L2, 4*EI_L, 0, -6*EI_L2, 2*EI_L],
-            [-EA_L, 0, 0, EA_L, 0, 0],
-            [0, -12*EI_L3, -6*EI_L2, 0, 12*EI_L3, -6*EI_L2],
-            [0, 6*EI_L2, 2*EI_L, 0, -6*EI_L2, 4*EI_L],
+        if el.n1 not in node_idx or el.n2 not in node_idx or el.n1 == el.n2:
+            raise ValueError("Konektivitas elemen tidak valid")
+        n1, n2 = nodes[node_idx[el.n1]], nodes[node_idx[el.n2]]
+        dx, dy = n2.x-n1.x, n2.y-n1.y
+        L = float(np.hypot(dx, dy))
+        E, A, I, w = el.E_kPa, el.A_m2, el.I_m4, el.w_kN_per_m
+        if not np.all(np.isfinite([L,E,A,I,w])) or min(L,E,A,I) <= 0:
+            raise ValueError("Panjang/E/A/I harus positif dan semua nilai finite")
+        connected.update((el.n1, el.n2))
+        c, t = dx/L, dy/L
+        ea, a, b, d = E*A/L, E*I/L**3, E*I/L**2, E*I/L
+        k = np.array([
+            [ea,0,0,-ea,0,0],
+            [0,12*a,6*b,0,-12*a,6*b],
+            [0,6*b,4*d,0,-6*b,2*d],
+            [-ea,0,0,ea,0,0],
+            [0,-12*a,-6*b,0,12*a,-6*b],
+            [0,6*b,2*d,0,-6*b,4*d],
         ])
+        T = np.array([[c,t,0,0,0,0],[-t,c,0,0,0,0],[0,0,1,0,0,0],
+                      [0,0,0,c,t,0],[0,0,0,-t,c,0],[0,0,0,0,0,1]])
+        dof = [3*node_idx[n]+j for n in (el.n1,el.n2) for j in range(3)]
+        q = np.array([0,w*L/2,w*L**2/12,0,w*L/2,-w*L**2/12])
+        K[np.ix_(dof,dof)] += T.T @ k @ T
+        F[dof] += T.T @ q
+        records.append((el,L,k,T,q,dof))
+    if connected != set(node_idx):
+        raise ValueError("Node tanpa elemen")
+    for nid, load in nodal_loads.items():
+        if nid not in node_idx or np.shape(load) != (3,) or not np.all(np.isfinite(load)):
+            raise ValueError("Beban nodal tidak valid")
+        i = node_idx[nid]*3
+        F[i:i+3] += load
 
-        T = np.array([
-            [c, s, 0, 0, 0, 0],
-            [-s, c, 0, 0, 0, 0],
-            [0, 0, 1, 0, 0, 0],
-            [0, 0, 0, c, s, 0],
-            [0, 0, 0, -s, c, 0],
-            [0, 0, 0, 0, 0, 1],
-        ])
-
-        k_global = T.T @ k_local @ T
-        dofs = [
-            3*node_idx[el.n1], 3*node_idx[el.n1]+1, 3*node_idx[el.n1]+2,
-            3*node_idx[el.n2], 3*node_idx[el.n2]+1, 3*node_idx[el.n2]+2,
-        ]
-        K[np.ix_(dofs, dofs)] += k_global
-
-        w = el.w_kN_per_m
-        if w != 0:
-            fef_local = np.array([0, w*L/2, w*L**2/12, 0, w*L/2, -w*L**2/12])
-            F[dofs] += T.T @ fef_local
-
-    for nid, (Fx, Fy, Mz) in nodal_loads.items():
-        i = node_idx[nid]
-        F[3*i] += Fx
-        F[3*i+1] += Fy
-        F[3*i+2] += Mz
-
-    restrained = np.zeros(n_dof, dtype=bool)
-    for n in nodes:
-        i = node_idx[n.id]
-        if n.fix_x: restrained[3*i] = True
-        if n.fix_y: restrained[3*i+1] = True
-        if n.fix_r: restrained[3*i+2] = True
-
-    free_idx = np.where(~restrained)[0]
-    if len(free_idx) == 0:
-        raise ValueError("Semua DOF terkunci — tidak ada yang bisa dihitung")
-
-    try:
-        u_free = np.linalg.solve(
-            K[np.ix_(free_idx, free_idx)], F[free_idx])
-    except np.linalg.LinAlgError:
-        raise ValueError("Struktur tidak stabil (singular)")
-
+    restrained = np.array([v for n in nodes for v in (n.fix_x,n.fix_y,n.fix_r)], dtype=bool)
+    free = np.flatnonzero(~restrained)
     u = np.zeros(n_dof)
-    u[free_idx] = u_free
-    R = K @ u - F
+    if not np.all(np.isfinite(K)) or not np.all(np.isfinite(F)):
+        raise ValueError("Matriks/beban tidak finite")
+    if len(free):
+        Kff = K[np.ix_(free,free)]
+        diag = np.diag(Kff)
+        if np.any(diag <= 0):
+            raise ValueError("Struktur tidak stabil")
+        # Diagonal scaling avoids comparing translation and rotation units directly.
+        scale = np.sqrt(diag)
+        Ks = Kff / scale[:,None] / scale[None,:]
+        if np.linalg.matrix_rank(Ks, tol=1e-10) < len(free):
+            raise ValueError("Struktur singular atau sangat ill-conditioned")
+        try:
+            u[free] = np.linalg.solve(Ks,F[free]/scale)/scale
+        except np.linalg.LinAlgError as exc:
+            raise ValueError("Struktur tidak stabil") from exc
+    R = K@u-F
+    if not np.all(np.isfinite(u)) or not np.all(np.isfinite(R)):
+        raise ValueError("Hasil tidak finite")
+    if len(free) and np.max(np.abs(R[free])) > 1e-7 * max(1., np.max(np.abs(F)), np.max(np.abs(K@u))):
+        raise ValueError("Residual keseimbangan melampaui toleransi")
 
-    max_M = max_V = max_N = 0.0
-    for el in elements:
-        n1 = nodes[node_idx[el.n1]]
-        n2 = nodes[node_idx[el.n2]]
-        dx, dy = n2.x - n1.x, n2.y - n1.y
-        L = np.hypot(dx, dy)
-        c, s = dx / L, dy / L
-        dofs = [
-            3*node_idx[el.n1], 3*node_idx[el.n1]+1, 3*node_idx[el.n1]+2,
-            3*node_idx[el.n2], 3*node_idx[el.n2]+1, 3*node_idx[el.n2]+2,
-        ]
-        u_global = u[dofs]
-        T = np.array([
-            [c, s, 0, 0, 0, 0],
-            [-s, c, 0, 0, 0, 0],
-            [0, 0, 1, 0, 0, 0],
-            [0, 0, 0, c, s, 0],
-            [0, 0, 0, -s, c, 0],
-            [0, 0, 0, 0, 0, 1],
-        ])
-        u_local = T @ u_global
-
-        E, A, I = el.E_kPa, el.A_m2, el.I_m4
-        EA_L = E * A / L
-        EI_L3 = E * I / L**3
-        EI_L2 = E * I / L**2
-        EI_L = E * I / L
-        k_local = np.array([
-            [EA_L, 0, 0, -EA_L, 0, 0],
-            [0, 12*EI_L3, 6*EI_L2, 0, -12*EI_L3, 6*EI_L2],
-            [0, 6*EI_L2, 4*EI_L, 0, -6*EI_L2, 2*EI_L],
-            [-EA_L, 0, 0, EA_L, 0, 0],
-            [0, -12*EI_L3, -6*EI_L2, 0, 12*EI_L3, -6*EI_L2],
-            [0, 6*EI_L2, 2*EI_L, 0, -6*EI_L2, 4*EI_L],
-        ])
-        f_local = k_local @ u_local
-        if el.w_kN_per_m != 0:
-            w = el.w_kN_per_m
-            f_local -= np.array([0, w*L/2, w*L**2/12, 0, w*L/2, -w*L**2/12])
-        max_M = max(max_M, abs(f_local[2]), abs(f_local[5]))
-        max_V = max(max_V, abs(f_local[1]), abs(f_local[4]))
-        max_N = max(max_N, abs(f_local[0]), abs(f_local[3]))
-
-    max_disp = max(np.hypot(u[3*i], u[3*i+1]) * 1000
-                   for i in range(len(nodes)))
+    max_M = max_V = max_N = max_disp = 0.
+    poly = np.polynomial.polynomial
+    def real_stations(coeff):
+        return [float(z.real) for z in poly.polyroots(coeff)
+                if abs(z.imag) < 1e-8 and 0 < z.real < 1]
+    for el,L,k,T,q,dof in records:
+        ul = T @ u[dof]
+        f = k @ ul - q
+        w = el.w_kN_per_m
+        # Section sign convention M(0)=-f[2], V(0)=f[1].
+        x = [0.,L]
+        if w != 0 and 0 < -f[1]/w < L:
+            x.append(-f[1]/w)
+        max_M = max(max_M, *(abs(-f[2]+f[1]*xi+w*xi**2/2) for xi in x))
+        max_V = max(max_V, abs(f[1]), abs(f[1]+w*L))
+        max_N = max(max_N, abs(f[0]), abs(f[3]))
+        # Exact prismatic member displacements in normalized coordinate r=x/L:
+        # cubic Hermite interpolation plus quartic particular UDL solution.
+        u1,v1,r1,u2,v2,r2 = ul
+        a = np.array([u1,u2-u1])
+        b = np.array([v1,L*r1,-3*v1-2*L*r1+3*v2-L*r2,
+                      2*v1+L*r1-2*v2+L*r2,0.])
+        b += w*L**4/(24*el.E_kPa*el.I_m4)*np.array([0,0,1,-2,1])
+        norm2 = poly.polyadd(poly.polymul(a,a),poly.polymul(b,b))
+        stations = [0.,1.] + real_stations(poly.polyder(norm2))
+        max_disp = max(max_disp, *(float(np.hypot(poly.polyval(r,a),poly.polyval(r,b)))*1000 for r in stations))
 
     reactions = {}
     for n in nodes:
-        i = node_idx[n.id]
+        i = 3*node_idx[n.id]
         if n.fix_x or n.fix_y or n.fix_r:
-            reactions[n.id] = {
-                'Rx_kN': round(float(R[3*i]), 2),
-                'Ry_kN': round(float(R[3*i+1]), 2),
-                'Mz_kNm': round(float(R[3*i+2]), 2),
-            }
-
-    return PortalResult(
-        len(nodes), len(elements),
-        round(max_M, 2), round(max_V, 2), round(max_N, 2),
-        round(max_disp, 2), reactions, 'OK',
-        f'Analisis selesai: {len(nodes)} node, {len(elements)} elemen'
-    )
+            reactions[n.id] = dict(zip(('Rx_kN','Ry_kN','Mz_kNm'), [round(float(v),2) for v in R[i:i+3]]))
+    return PortalResult(len(nodes),len(elements),round(max_M,2),round(max_V,2),
+                        round(max_N,2),round(max_disp,2),reactions,'OK',
+                        f'Analisis elastis 2D selesai: {len(nodes)} node, {len(elements)} elemen')
 
 
 def build_simple_portal(n_bays, n_floors, bay_width_m, floor_height_m,
@@ -198,6 +176,10 @@ def build_simple_portal(n_bays, n_floors, bay_width_m, floor_height_m,
     mat = get_material(material_grade)
     E = mat['E'] * 1000.0
 
+    if not isinstance(n_bays, (int, np.integer)) or not isinstance(n_floors, (int, np.integer)) or min(n_bays, n_floors) < 1:
+        raise ValueError('Jumlah bentang/lantai harus bilangan bulat positif')
+    if not np.all(np.isfinite([bay_width_m, floor_height_m, load_gravity_kN_per_m])) or min(bay_width_m, floor_height_m) <= 0 or load_gravity_kN_per_m < 0:
+        raise ValueError('Geometri/beban gravitasi tidak valid')
     nodes = []
     nid = 0
     node_at = {}
@@ -218,7 +200,7 @@ def build_simple_portal(n_bays, n_floors, bay_width_m, floor_height_m,
             elements.append(PortalElement(
                 eid, node_at[(f, b)], node_at[(f, b+1)],
                 E, bp.A_mm2/1e6, bp.Ix_mm4/1e12,
-                w_kN_per_m=load_gravity_kN_per_m))
+                w_kN_per_m=-load_gravity_kN_per_m))
             eid += 1
     for f in range(n_floors):
         for b in range(n_bays + 1):

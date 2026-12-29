@@ -29,7 +29,8 @@ def export_to_excel(project_name, designer, results):
             {'Field': 'Proyek', 'Value': project_name},
             {'Field': 'Perancang', 'Value': designer},
             {'Field': 'Tanggal', 'Value': datetime.datetime.now().strftime('%Y-%m-%d %H:%M')},
-            {'Field': 'Engine', 'Value': 'ZARCHSTRUC v1.0'},
+            {'Field': 'Engine', 'Value': 'ZARCHSTRUC v2.1-candidate'},
+            {'Field': 'Scope', 'Value': 'Educational preliminary only; not construction design'},
         ])
         info.to_excel(writer, sheet_name='Info', index=False)
         pd.DataFrame(summary_rows).to_excel(writer, sheet_name='Summary', index=False)
@@ -72,8 +73,8 @@ def export_to_pdf(project_name, designer, results):
         ['Proyek', project_name],
         ['Perancang', designer],
         ['Tanggal', datetime.datetime.now().strftime('%d %B %Y %H:%M')],
-        ['Engine', 'ZARCHSTRUC v1.0'],
-        ['Standar', 'SNI 1729:2020 (baja) + SNI 2847:2019 (beton)'],
+        ['Engine', 'ZARCHSTRUC v2.1-candidate'],
+        ['Scope', 'Educational preliminary only; not construction design'],
     ]
     info_table = Table(info_data, colWidths=[50 * mm, 120 * mm])
     info_table.setStyle(TableStyle([
