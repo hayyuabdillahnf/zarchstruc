@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - 'recovery/zarchstruc-v2.1*'
+      - 'recovery/zarchstruc-v2.2*'
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +24,7 @@ jobs:
           python verify_all.py
       - name: Analytical benchmark and Streamlit smoke
         run: |
-          python -m pytest -vv tests/test_baseline.py tests/test_engine_extended.py tests/test_engine_recovery.py tests/test_app_recovery.py
+          python -m pytest -vv tests/test_baseline.py tests/test_engine_extended.py tests/test_engine_recovery.py tests/test_app_recovery.py tests/test_load_rc_v22.py
           python tests/legacy_streamlit_smoke.py
           python tests/legacy_ui_exports.py
   opensees:
@@ -39,4 +40,4 @@ jobs:
       - name: Verify native dependency
         run: python -c "import openseespy.opensees as ops; print(ops.version())"
       - name: Independent comparison
-        run: python -m pytest -vv tests/test_opensees_recovery.py
+        run: python -m pytest -vv tests/test_opensees_recovery.py tests/test_opensees_v22.py

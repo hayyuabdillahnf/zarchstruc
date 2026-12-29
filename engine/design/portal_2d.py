@@ -1,6 +1,6 @@
 """Analisis Portal 2D — Direct Stiffness Method (2D frame)."""
 import numpy as np
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 from typing import List
 
 
@@ -22,7 +22,8 @@ class PortalElement:
     E_kPa: float
     A_m2: float
     I_m4: float
-    w_kN_per_m: float = 0.0
+    w_kN_per_m: float = 0.0  # local +y
+    wx_kN_per_m: float = 0.0  # local +x
 
 
 @dataclass
@@ -36,6 +37,9 @@ class PortalResult:
     reactions: dict
     status: str
     message: str
+    member_results: dict = field(default_factory=dict)
+    node_displacements: dict = field(default_factory=dict)
+    reactions_raw: dict = field(default_factory=dict)
 
     def to_dict(self):
         return asdict(self)
@@ -44,7 +48,7 @@ class PortalResult:
 def solve_portal_2d(nodes, elements, nodal_loads=None):
     """Linear elastic 2D frame, units kN/m/kPa.
 
-    Member w is signed in local +y (gravity on left-to-right horizontal
+    Member w and wx are signed in local +y and +x respectively; w (gravity on left-to-right horizontal
     members is negative). No releases, second-order, or nonlinear effects.
     """
     nodes, elements = list(nodes), list(elements)
@@ -69,8 +73,8 @@ def solve_portal_2d(nodes, elements, nodal_loads=None):
         n1, n2 = nodes[node_idx[el.n1]], nodes[node_idx[el.n2]]
         dx, dy = n2.x-n1.x, n2.y-n1.y
         L = float(np.hypot(dx, dy))
-        E, A, I, w = el.E_kPa, el.A_m2, el.I_m4, el.w_kN_per_m
-        if not np.all(np.isfinite([L,E,A,I,w])) or min(L,E,A,I) <= 0:
+        E, A, I, w, wx = el.E_kPa, el.A_m2, el.I_m4, el.w_kN_per_m, el.wx_kN_per_m
+        if not np.all(np.isfinite([L,E,A,I,w,wx])) or min(L,E,A,I) <= 0:
             raise ValueError("Panjang/E/A/I harus positif dan semua nilai finite")
         connected.update((el.n1, el.n2))
         c, t = dx/L, dy/L
@@ -86,7 +90,7 @@ def solve_portal_2d(nodes, elements, nodal_loads=None):
         T = np.array([[c,t,0,0,0,0],[-t,c,0,0,0,0],[0,0,1,0,0,0],
                       [0,0,0,c,t,0],[0,0,0,-t,c,0],[0,0,0,0,0,1]])
         dof = [3*node_idx[n]+j for n in (el.n1,el.n2) for j in range(3)]
-        q = np.array([0,w*L/2,w*L**2/12,0,w*L/2,-w*L**2/12])
+        q = np.array([wx*L/2,w*L/2,w*L**2/12,wx*L/2,w*L/2,-w*L**2/12])
         K[np.ix_(dof,dof)] += T.T @ k @ T
         F[dof] += T.T @ q
         records.append((el,L,k,T,q,dof))
@@ -124,6 +128,7 @@ def solve_portal_2d(nodes, elements, nodal_loads=None):
         raise ValueError("Residual keseimbangan melampaui toleransi")
 
     max_M = max_V = max_N = max_disp = 0.
+    member_results = {}
     poly = np.polynomial.polynomial
     def real_stations(coeff):
         return [float(z.real) for z in poly.polyroots(coeff)
@@ -136,28 +141,42 @@ def solve_portal_2d(nodes, elements, nodal_loads=None):
         x = [0.,L]
         if w != 0 and 0 < -f[1]/w < L:
             x.append(-f[1]/w)
-        max_M = max(max_M, *(abs(-f[2]+f[1]*xi+w*xi**2/2) for xi in x))
-        max_V = max(max_V, abs(f[1]), abs(f[1]+w*L))
-        max_N = max(max_N, abs(f[0]), abs(f[3]))
+        moments = [-f[2]+f[1]*xi+w*xi**2/2 for xi in x]
+        shears = [f[1], f[1]+w*L]
+        axial = [-f[0], -f[0]-el.wx_kN_per_m*L]  # tension positive
+        max_M = max(max_M, *(abs(m) for m in moments))
+        max_V = max(max_V, *(abs(v) for v in shears))
+        max_N = max(max_N, *(abs(n) for n in axial))
         # Exact prismatic member displacements in normalized coordinate r=x/L:
         # cubic Hermite interpolation plus quartic particular UDL solution.
         u1,v1,r1,u2,v2,r2 = ul
-        a = np.array([u1,u2-u1])
+        ax = el.wx_kN_per_m*L**2/(2*el.E_kPa*el.A_m2)
+        a = np.array([u1,u2-u1+ax,-ax])
         b = np.array([v1,L*r1,-3*v1-2*L*r1+3*v2-L*r2,
                       2*v1+L*r1-2*v2+L*r2,0.])
         b += w*L**4/(24*el.E_kPa*el.I_m4)*np.array([0,0,1,-2,1])
         norm2 = poly.polyadd(poly.polymul(a,a),poly.polymul(b,b))
         stations = [0.,1.] + real_stations(poly.polyder(norm2))
-        max_disp = max(max_disp, *(float(np.hypot(poly.polyval(r,a),poly.polyval(r,b)))*1000 for r in stations))
+        member_disp = max(float(np.hypot(poly.polyval(r,a),poly.polyval(r,b)))*1000 for r in stations)
+        max_disp = max(max_disp, member_disp)
+        member_results[el.id] = {'M_min_kNm':float(min(moments)), 'M_max_kNm':float(max(moments)),
+            'V_min_kN':float(min(shears)), 'V_max_kN':float(max(shears)),
+            'N_min_kN':float(min(axial)), 'N_max_kN':float(max(axial)),
+            'max_disp_mm':member_disp, 'end_forces_local':[float(v) for v in f]}
 
     reactions = {}
+    reactions_raw = {}
+    node_displacements = {}
     for n in nodes:
         i = 3*node_idx[n.id]
+        node_displacements[n.id] = dict(zip(('ux_m','uy_m','rz_rad'),[float(v) for v in u[i:i+3]]))
         if n.fix_x or n.fix_y or n.fix_r:
+            reactions_raw[n.id] = dict(zip(('Rx_kN','Ry_kN','Mz_kNm'),[float(v) for v in R[i:i+3]]))
             reactions[n.id] = dict(zip(('Rx_kN','Ry_kN','Mz_kNm'), [round(float(v),2) for v in R[i:i+3]]))
     return PortalResult(len(nodes),len(elements),round(max_M,2),round(max_V,2),
                         round(max_N,2),round(max_disp,2),reactions,'OK',
-                        f'Analisis elastis 2D selesai: {len(nodes)} node, {len(elements)} elemen')
+                        f'Analisis elastis 2D selesai: {len(nodes)} node, {len(elements)} elemen',
+                        member_results, node_displacements, reactions_raw)
 
 
 def build_simple_portal(n_bays, n_floors, bay_width_m, floor_height_m,
