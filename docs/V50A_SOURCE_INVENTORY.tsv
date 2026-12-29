@@ -1,0 +1,62 @@
+path	blob_sha	classification
+handover/deepseek-zstruct/README.md	70ab55735979b0a08a9df41b65b2d66a10b1302e	DeepSeek historical preserved
+handover/deepseek-zstruct/SOURCE_INDEX.md	627a45a879dc00b2d43700421dde91d7cbe004c8	DeepSeek historical preserved
+handover/deepseek-zstruct/r01/zstruct.html	3282c0eeb60715995692dbc49101264db8bce254	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-draft/benchmarks/__init__.py	7c66f1b8acde5c3b29ed799cfd0fcd4dfb4c3e6b	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-draft/benchmarks/test_lateral_load.py	09cb7e7c11d63db319827e7acd60151d81bc1918	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-draft/benchmarks/test_opensees.py	a8583263c2caaa0001c75587b703282ca8d97cd7	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-draft/benchmarks/test_portal_1bay.py	9850cb8677df30dfd02e1a9d3e71929f6d43eb6e	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-draft/benchmarks/test_simple_beam.py	48100d854dd4a6104326175c2014132db04f3647	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-draft/benchmarks/test_singular.py	b2e9a17c9a16d915902c3aba6107ec8775c1027a	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-draft/engine/__init__.py	85458dab5844cc44fa8e0afd3992a4291170c90d	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-draft/engine/model.py	73dbe477c7721613f4ceeafb3372a472c8eb58fc	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-draft/engine/solver.py	a0992c3c006f4b17552d57d14efbecf4531336c7	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-draft/engine/validation.py	6aa11b939e94c9519a1af32a9c68cf5e04964a10	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-draft/requirements.txt	ec5e998f85672232e665037b42e433644e1d27fe	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-draft/run_validation.py	e376d8c8e723715edff584cf88d36c0387469e13	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/benchmarks/__init__.py	323c22847f3c8c3dad9dc0a311f4006ab6fab541	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/benchmarks/test_equilibrium.py	cd809ccc6541911f73a3f144896457d5d6017b66	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/benchmarks/test_lateral_load.py	62172d7d7c3f1ce79a16874ac69104ea92447b6d	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/benchmarks/test_opensees.py	912caf03d24c0f6f460d84391dd9c4f98e227593	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/benchmarks/test_portal_1bay.py	de208f9fe30dc4110af6430862ac1d9d110fab39	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/benchmarks/test_simple_beam.py	95e2eb87a9501be98975df309888f9ae58a94b36	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/benchmarks/test_singular.py	f44316d779536785d41351ba91c62df988ffb728	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/design_tests/__init__.py	323c22847f3c8c3dad9dc0a311f4006ab6fab541	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/design_tests/test_beam_flexure.py	d0d81ea8018dc706db195d560793824e9c63f640	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/design_tests/test_beam_shear.py	a6a581a4323f3e4706d2b2201f3407a493440905	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/design_tests/test_integration.py	34140ef868ed84fba27da64400d0ef6bd8f75ff5	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/engine/__init__.py	eb3d89f733b0ed2eb7a03e5ff881ebec3c272ab5	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/engine/design/__init__.py	c23d2f560410313b39fa9d51f4db7e3be530ed64	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/engine/design/beam_flexure.py	62e3704a7d8d9dad20ef85a2c060df426510274e	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/engine/design/beam_shear.py	1d76cae3fb636836cf536e2d2c515b5776db1599	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/engine/design/rebar.py	1e27b8bbe3edeb00de976b1936936c035c186e08	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/engine/design/sni_2847.py	ca5711145da4bb4800f1f2faf4c362c57b7fde35	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/engine/model.py	605a07ea323fd8e2c8d7ef052f33dad311def0c2	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/engine/solver.py	cd6e94dce39002c4d1cf75b1e152deab645b4774	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/engine/validation.py	271e17de35c94416f60ee04eea88993f9d5d1e35	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/requirements.txt	df37d818c2e7abc8a89e2f9d3810ff6315c22652	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/run_design_tests.py	7060c096e2b8721b65e9880344bf91c774d2c349	DeepSeek historical preserved
+handover/deepseek-zstruct/r02-r03/run_validation.py	4e4e41a423b0d9b7e54a1eca6059955a8cc0b90e	DeepSeek historical preserved
+ui/__init__.py	new-or-refactored	Integration
+ui/components.py	new-or-refactored	Integration
+ui/pages/__init__.py	new-or-refactored	Integration
+ui/pages/analysis.py	new-or-refactored	Integration
+ui/pages/steel.py	new-or-refactored	Integration
+ui/pages/concrete.py	new-or-refactored	Integration
+ui/pages/lab.py	new-or-refactored	Integration
+ui/pages/learning.py	new-or-refactored	Integration
+ui/pages/loads.py	new-or-refactored	Integration
+ui/pages/detailing.py	new-or-refactored	Integration
+ui/pages/dashboard.py	new-or-refactored	Integration
+ui/navigation.py	new-or-refactored	Integration
+ui/theme.py	new-or-refactored	Integration
+assets/styles.css	new-or-refactored	Integration
+assets/logo.svg	new-or-refactored	Integration
+.streamlit/config.toml	new-or-refactored	Integration
+app.py	new-or-refactored	Integration
+preview.py	new-or-refactored	Integration
+brand.py	new-or-refactored	Integration
+engine/drawing/export.py	new-or-refactored	Integration
+tests/test_preview_v5.py	new-or-refactored	Integration
+.github/workflows/engineering-recovery.yml	new-or-refactored	Integration
+docs/V50A_RECONCILIATION.md	new-or-refactored	Integration

@@ -1,0 +1,7 @@
+.stApp,[data-testid="stHeader"]{background:var(--iz-bg);color:var(--iz-text)}
+[data-testid="stSidebar"]{background:var(--iz-panel);border-right:1px solid var(--iz-line)}
+[data-testid="stAppViewContainer"] h1,[data-testid="stAppViewContainer"] h2,[data-testid="stAppViewContainer"] h3,[data-testid="stMarkdownContainer"] p,[data-testid="stWidgetLabel"] p,[data-testid="stSidebar"] label{color:var(--iz-text)}
+[data-testid="stMetric"]{background:var(--iz-panel);border:1px solid var(--iz-line);border-radius:8px;padding:12px}
+[data-testid="stMetricValue"]{color:var(--iz-accent);font-family:Consolas,monospace;font-weight:600}
+[data-testid="stSidebar"] label:has(input:checked){border-left:3px solid var(--iz-accent);padding-left:8px;color:var(--iz-accent)}
+[data-testid="stSidebar"] input,[data-testid="stNumberInput"] input,[data-baseweb="select"]>div,[data-baseweb="input"]>div{background:var(--iz-panel);color:var(--iz-text)}

@@ -4,6 +4,7 @@ on:
     branches:
       - 'recovery/zarchstruc-v2.1*'
       - 'recovery/zarchstruc-v2.2*'
+      - 'integration/zarchstruc-v5.0-a'
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,13 +21,14 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Syntax and existing imports
         run: |
-          python -m compileall -q engine app.py brand.py tests
+          python -m compileall -q engine ui preview.py app.py brand.py tests
           python verify_all.py
       - name: Analytical benchmark and Streamlit smoke
         run: |
-          python -m pytest -vv tests/test_baseline.py tests/test_engine_extended.py tests/test_engine_recovery.py tests/test_app_recovery.py tests/test_load_rc_v22.py
+          python -m pytest -vv tests/test_baseline.py tests/test_engine_extended.py tests/test_engine_recovery.py tests/test_app_recovery.py tests/test_load_rc_v22.py tests/test_preview_v5.py
           python tests/legacy_streamlit_smoke.py
           python tests/legacy_ui_exports.py
+          python tests/streamlit_runtime_v5.py
   opensees:
     runs-on: ubuntu-latest
     timeout-minutes: 10

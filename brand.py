@@ -19,7 +19,7 @@ class Brand:
     brand_tagline: str = "Engineering Beyond Limits"
     product_tagline: str = "Making Structural Engineering Simpler."
     copyright: str = "© 2026 IZENTH LAB. All rights reserved."
-    version: str = "2.1-candidate"
+    version: str = "5.0-A-preview"
     license: Optional[str] = None
 
     def splash_text(self) -> str:
