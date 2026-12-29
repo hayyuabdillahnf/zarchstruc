@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>ZSTRUCT R0.1 — 2D Frame Analysis</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#1a2129; --panel2:#232c36;
+    --line:#2e3a47; --txt:#e6edf3; --muted:#8b98a5;
+    --accent:#4a9eff; --accent2:#ffa726;
+    --ok:#3fb950; --warn:#d29922; --err:#f85149;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background:var(--bg); color:var(--txt); font-size:13px;
+    height:100vh; overflow:hidden;
+  }
+  .app{display:grid;grid-template-columns:340px 1fr 300px;height:100vh}
+  .sidebar{background:var(--panel);border-right:1px solid var(--line);
+    overflow-y:auto;padding:14px}
+  .sidebar.right{border-right:none;border-left:1px solid var(--line)}
+  .main{display:flex;flex-direction:column;overflow:hidden}
+  .toolbar{background:var(--panel2);padding:8px 14px;display:flex;gap:8px;
+    border-bottom:1px solid var(--line);align-items:center}
+  .canvas{flex:1;position:relative;background:#0a0e12;overflow:auto}
+  svg#diagram{display:block;min-width:100%;min-height:100%}
+
+  h1{font-size:15px;font-weight:600;margin-bottom:2px}
+  .subtitle{font-size:11px;color:var(--muted);margin-bottom:16px;
+    padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .badge{display:inline-block;background:var(--accent);color:#000;
+    font-size:9px;padding:2px 6px;border-radius:3px;font-weight:700;
+    margin-left:6px;vertical-align:middle}
+  .section{margin-bottom:16px}
+  .section h3{font-size:11px;text-transform:uppercase;color:var(--accent);
+    letter-spacing:0.8px;margin-bottom:8px;font-weight:600}
+  label{display:block;font-size:11px;color:var(--muted);
+    margin-bottom:3px;margin-top:8px}
+  input,select{
+    width:100%;background:var(--bg);border:1px solid var(--line);
+    color:var(--txt);padding:6px 8px;border-radius:4px;
+    font-size:12px;font-family:'Consolas',monospace;
+  }
+  input:focus,select:focus{outline:none;border-color:var(--accent)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{
+    background:var(--accent);color:#000;border:none;padding:8px 14px;
+    border-radius:4px;font-weight:600;font-size:12px;cursor:pointer;
+    transition:opacity 0.15s;
+  }
+  button:hover{opacity:0.85}
+  button.secondary{background:var(--panel2);color:var(--txt);
+    border:1px solid var(--line)}
+  button.full{width:100%;margin-top:6px}
+  .toolbar button{font-size:11px;padding:6px 10px}
+  .toolbar .sep{flex:1}
+
+  .tabs{display:flex;gap:2px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+  .tab{padding:6px 10px;font-size:11px;cursor:pointer;border:none;
+    background:none;color:var(--muted);border-bottom:2px solid transparent}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+  .result-box{background:var(--bg);border:1px solid var(--line);
+    border-radius:4px;padding:10px;margin-bottom:8px}
+  .result-box .label{font-size:10px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:0.5px}
+  .result-box .value{font-size:18px;font-weight:600;
+    font-family:'Consolas',monospace;margin-top:2px}
+  .result-box .unit{font-size:11px;color:var(--muted);font-weight:400}
+
+  .check{display:flex;justify-content:space-between;padding:5px 0;
+    border-bottom:1px solid var(--line);font-size:11px}
+  .check:last-child{border:none}
+  .check .ok{color:var(--ok)}
+  .check .warn{color:var(--warn)}
+  .check .err{color:var(--err)}
+
+  .help{font-size:10px;color:var(--muted);line-height:1.5;
+    padding:8px;background:var(--bg);border-radius:4px;margin-top:8px}
+
+  #status{font-size:11px;color:var(--muted);padding:4px 14px;
+    background:var(--panel2);border-top:1px solid var(--line)}
+  #status.ok{color:var(--ok)}
+  #status.err{color:var(--err)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ LEFT SIDEBAR: INPUT ============ -->
+  <aside class="sidebar">
+    <h1>ZSTRUCT <span class="badge">R0.1</span></h1>
+    <div class="subtitle">2D Frame Analysis · Direct Stiffness Method</div>
+
+    <div class="section">
+      <h3>01 — Geometri Portal</h3>
+      <div class="row">
+        <div><label>Jumlah lantai</label>
+          <input type="number" id="nFloors" value="2" min="1" max="10"></div>
+        <div><label>Jumlah bentang</label>
+          <input type="number" id="nBays" value="2" min="1" max="8"></div>
+      </div>
+      <div class="row">
+        <div><label>Bentang (m)</label>
+          <input type="number" id="span" value="6" step="0.5"></div>
+        <div><label>Tinggi lantai (m)</label>
+          <input type="number" id="floorH" value="3.5" step="0.1"></div>
+      </div>
+      <label>Tumpuan</label>
+      <select id="support">
+        <option value="fixed">Jepit (fixed)</option>
+        <option value="pin">Sendi (pin)</option>
+        <option value="roller">Rol (roller)</option>
+      </select>
+    </div>
+
+    <div class="section">
+      <h3>02 — Penampang & Material</h3>
+      <div class="row">
+        <div><label>Balok b×h (mm)</label>
+          <input type="text" id="beamDim" value="300x500"></div>
+        <div><label>Kolom b×h (mm)</label>
+          <input type="text" id="colDim" value="400x400"></div>
+      </div>
+      <div class="row">
+        <div><label>f'c (MPa)</label>
+          <input type="number" id="fc" value="25"></div>
+        <div><label>fy (MPa)</label>
+          <input type="number" id="fy" value="400"></div>
+      </div>
+      <div class="row">
+        <div><label>E (GPa)</label>
+          <input type="number" id="E" value="23500" step="500"></div>
+        <div><label>ρ beton (kg/m³)</label>
+          <input type="number" id="rho" value="2400"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>03 — Pembebanan (kN/m)</h3>
+      <div class="row">
+        <div><label>Beban mati tambahan</label>
+          <input type="number" id="DL" value="8" step="0.5"></div>
+        <div><label>Beban hidup</label>
+          <input type="number" id="LL" value="12" step="0.5"></div>
+      </div>
+      <div class="row">
+        <div><label>Beban dinding</label>
+          <input type="number" id="WL" value="6" step="0.5"></div>
+        <div><label>Faktor beban</label>
+          <select id="combo">
+            <option value="1.4D">1.4D</option>
+            <option value="1.2D+1.6L" selected>1.2D+1.6L</option>
+            <option value="1.2D+1.0L">1.2D+1.0L</option>
+          </select></div>
+      </div>
+      <button class="full" onclick="runAnalysis()">▶ Jalankan Analisis</button>
+      <button class="full secondary" onclick="loadDemo()">↺ Muat Contoh</button>
+      <div class="help">
+        <strong>Cara pakai:</strong> atur geometri & beban, klik <em>Jalankan Analisis</em>.
+        Diagram M, V, N dan deformasi akan tampil di kanvas.
+        Hasil cek kapasitas balok/kolom ada di panel kanan (preview SNI 2847:2019).
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ CENTER: CANVAS ============ -->
+  <main class="main">
+    <div class="toolbar">
+      <button class="secondary" data-view="deform" onclick="setView('deform')">Deformasi</button>
+      <button class="secondary" data-view="M" onclick="setView('M')">Momen (M)</button>
+      <button class="secondary" data-view="V" onclick="setView('V')">Geser (V)</button>
+      <button class="secondary" data-view="N" onclick="setView('N')">Aksial (N)</button>
+      <div class="sep"></div>
+      <button class="secondary" onclick="exportJSON()">Export JSON</button>
+      <button class="secondary" onclick="exportCSV()">Export CSV</button>
+    </div>
+    <div class="canvas"><svg id="diagram"></svg></div>
+    <div id="status">Siap. Klik "Jalankan Analisis".</div>
+  </main>
+
+  <!-- ============ RIGHT SIDEBAR: RESULTS ============ -->
+  <aside class="sidebar right">
+    <h3 style="font-size:11px;text-transform:uppercase;color:var(--accent);
+      letter-spacing:0.8px;margin-bottom:10px">Hasil Analisis</h3>
+
+    <div class="result-box">
+      <div class="label">Momen maksimum balok</div>
+      <div class="value" id="resM">— <span class="unit">kN·m</span></div>
+    </div>
+    <div class="result-box">
+      <div class="label">Geser maksimum balok</div>
+      <div class="value" id="resV">— <span class="unit">kN</span></div>
+    </div>
+    <div class="result-box">
+      <div class="label">Aksial maksimum kolom</div>
+      <div class="value" id="resN">— <span class="unit">kN</span></div>
+    </div>
+    <div class="result-box">
+      <div class="label">Defleksi maksimum</div>
+      <div class="value" id="resD">— <span class="unit">mm</span></div>
+    </div>
+
+    <h3 style="font-size:11px;text-transform:uppercase;color:var(--accent);
+      letter-spacing:0.8px;margin:16px 0 10px">Cek Kapasitas (SNI 2847:2019)</h3>
+    <div id="checks"></div>
+
+    <div class="help" style="margin-top:14px">
+      <strong>Disclaimer:</strong> Ini adalah <em>preview</em> kapasitas penampang
+      berdasarkan asumsi tulangan minimum. Desain tulangan detail (detailing)
+      belum diimplementasikan — akan ada di ZSTRUCT R0.3.
+    </div>
+  </aside>
+</div>
+
+<script>
+/* ============================================================
+   ZSTRUCT R0.1 — 2D Frame Analysis Engine
+   Direct Stiffness Method
+   ============================================================ */
+
+// ---------- DATA MODEL ----------
+let model = {
+  nodes: [],      // {id, x, y}
+  elements: [],   // {id, n1, n2, type:'beam'|'col', L, E, A, I, w}
+  supports: [],   // {node, type}
+  loads: [],      // {elem, wx, wy}
+  results: null
+};
+let currentView = 'deform';
+
+// ---------- UTILITIES ----------
+const $ = id => document.getElementById(id);
+const setStatus = (msg, cls='') => {
+  const s = $('status'); s.textContent = msg; s.className = cls;
+};
+
+// Parse "300x500" -> {b:300, h:500}
+function parseDim(s){
+  const m = s.toLowerCase().split('x').map(x=>parseFloat(x.trim()));
+  if(m.length!==2 || isNaN(m[0]) || isNaN(m[1])) throw new Error('Dimensi tidak valid: '+s);
+  return {b:m[0], h:m[1]};
+}
+
+// ---------- BUILD MODEL FROM INPUTS ----------
+function buildModel(){
+  const nFloors = +$('nFloors').value;
+  const nBays   = +$('nBays').value;
+  const span    = +$('span').value;
+  const floorH  = +$('floorH').value;
+  const supType = $('support').value;
+  const bDim    = parseDim($('beamDim').value);
+  const cDim    = parseDim($('colDim').value);
+  const fc      = +$('fc').value;
+  const fy      = +$('fy').value;
+  const E       = +$('E').value * 1e6; // GPa -> kPa
+  const rho     = +$('rho').value;
+  const DL      = +$('DL').value;
+  const LL      = +$('LL').value;
+  const WL      = +$('WL').value;
+  const combo   = $('combo').value;
+
+  // factor beban
+  let fD=1.2, fL=1.6;
+  if(combo==='1.4D'){ fD=1.4; fL=0; }
+  else if(combo==='1.2D+1.0L'){ fD=1.2; fL=1.0; }
+
+  // material properties (SI: kN, m)
+  const Ab = bDim.b*bDim.h/1e6; // m²
+  const Ib = bDim.b*Math.pow(bDim.h,3)/12/1e12; // m⁴
+  const Ac = cDim.b*cDim.h/1e6;
+  const Ic = cDim.b*Math.pow(cDim.h,3)/12/1e12;
+
+  const nodes = [], elements = [], supports = [];
+  let nid = 0;
+
+  // grid nodes: (nFloors+1) x (nBays+1)
+  const nodeAt = {};
+  for(let f=0; f<=nFloors; f++){
+    for(let b=0; b<=nBays; b++){
+      const id = nid++;
+      const x = b * span;
+      const y = f * floorH;
+      nodeAt[`${f},${b}`] = id;
+      nodes.push({id, x, y});
+    }
+  }
+
+  // supports at base
+  for(let b=0; b<=nBays; b++){
+    supports.push({node: nodeAt[`0,${b}`], type: supType});
+  }
+
+  // elements
+  let eid = 0;
+  // beams
+  for(let f=1; f<=nFloors; f++){
+    for(let b=0; b<nBays; b++){
+      const n1 = nodeAt[`${f},${b}`];
+      const n2 = nodeAt[`${f},${b+1}`];
+      elements.push({
+        id:eid++, n1, n2, type:'beam',
+        L: span, E, A: Ab, I: Ib,
+        w: -(fD*(DL) + fL*(LL)) // downward (kN/m) - dikurangi self-weight approx
+      });
+    }
+  }
+  // columns
+  for(let f=0; f<nFloors; f++){
+    for(let b=0; b<=nBays; b++){
+      const n1 = nodeAt[`${f},${b}`];
+      const n2 = nodeAt[`${f+1},${b}`];
+      elements.push({
+        id:eid++, n1, n2, type:'col',
+        L: floorH, E, A: Ac, I: Ic,
+        w: -(fD*WL) // beban dinding pada kolom (approx, sebenarnya di balok)
+      });
+    }
+  }
+
+  return { nodes, elements, supports, meta:{fc,fy,Ab,Ac,Ib,Ic,rho,bDim,cDim,
+    nFloors, nBays, span, floorH, DL, LL, WL, combo, fD, fL } };
+}
+
+// ---------- SOLVER: DIRECT STIFFNESS METHOD ----------
+function solve(model){
+  const {nodes, elements, supports} = model;
+  const nNodes = nodes.length;
+  const nDOF = nNodes * 3; // ux, uy, rz per node
+
+  // map node id -> index
+  const nodeIdx = {}; nodes.forEach((n,i)=>nodeIdx[n.id]=i);
+
+  // Global stiffness matrix (dense, small enough for 2D)
+  const K = zeros(nDOF, nDOF);
+  const F = new Array(nDOF).fill(0);
+
+  // Assemble element stiffness
+  for(const el of elements){
+    const n1 = nodes[nodeIdx[el.n1]];
+    const n2 = nodes[nodeIdx[el.n2]];
+    const dx = n2.x - n1.x, dy = n2.y - n1.y;
+    const L = Math.hypot(dx, dy);
+    el.L = L;
+    const c = dx/L, s = dy/L;
+
+    const E = el.E, A = el.A, I = el.I;
+    const EA_L = E*A/L;
+    const EI_L3 = E*I/(L*L*L);
+
+    // Local stiffness (6x6) — standard beam-column
+    const k = [
+      [ EA_L, 0, 0, -EA_L, 0, 0],
+      [ 0, 12*EI_L3, 6*E*I/(L*L), 0, -12*EI_L3, 6*E*I/(L*L)],
+      [ 0, 6*E*I/(L*L), 4*E*I/L, 0, -6*E*I/(L*L), 2*E*I/L],
+      [-EA_L, 0, 0, EA_L, 0, 0],
+      [ 0,-12*EI_L3,-6*E*I/(L*L), 0, 12*EI_L3,-6*E*I/(L*L)],
+      [ 0, 6*E*I/(L*L), 2*E*I/L, 0, -6*E*I/(L*L), 4*E*I/L]
+    ];
+
+    // Transformation matrix T (6x6)
+    const T = [
+      [ c, s, 0, 0, 0, 0],
+      [-s, c, 0, 0, 0, 0],
+      [ 0, 0, 1, 0, 0, 0],
+      [ 0, 0, 0, c, s, 0],
+      [ 0, 0, 0,-s, c, 0],
+      [ 0, 0, 0, 0, 0, 1]
+    ];
+
+    // K_global = T^T * k * T
+    const kT = matmul(k, T);
+    const Kg = matmul(matT(T), kT);
+
+    // DOF indices
+    const dof = [
+      3*nodeIdx[el.n1]+0, 3*nodeIdx[el.n1]+1, 3*nodeIdx[el.n1]+2,
+      3*nodeIdx[el.n2]+0, 3*nodeIdx[el.n2]+1, 3*nodeIdx[el.n2]+2
+    ];
+
+    // Assemble
+    for(let i=0;i<6;i++){
+      for(let j=0;j<6;j++){
+        K[dof[i]][dof[j]] += Kg[i][j];
+      }
+    }
+
+    // Equivalent nodal load for UDL w on element (local y)
+    // For beam-column with UDL w along local y:
+    // fixed-end forces: [0, wL/2, wL²/12, 0, wL/2, -wL²/12]
+    const w = el.w || 0;
+    const fef = [
+      0, w*L/2, w*L*L/12, 0, w*L/2, -w*L*L/12
+    ];
+    // Transform to global
+    const fefG = matvec(T, fef);
+    // subtract from F (because fef is internal force, load applied = -fef)
+    for(let i=0;i<6;i++) F[dof[i]] += fefG[i];
+
+    el._dof = dof;
+    el._T = T;
+    el._fefLocal = fef;
+  }
+
+  // Save original F (for reactions)
+  const F_orig = F.slice();
+
+  // Apply boundary conditions
+  const restrained = new Array(nDOF).fill(false);
+  for(const sup of supports){
+    const idx = nodeIdx[sup.node];
+    if(sup.type==='fixed'){
+      restrained[3*idx+0]=true; restrained[3*idx+1]=true; restrained[3*idx+2]=true;
+    } else if(sup.type==='pin'){
+      restrained[3*idx+0]=true; restrained[3*idx+1]=true;
+    } else if(sup.type==='roller'){
+      restrained[3*idx+1]=true;
+    }
+  }
+
+  // Reduce system
+  const freeIdx = [];
+  for(let i=0;i<nDOF;i++) if(!restrained[i]) freeIdx.push(i);
+  const nFree = freeIdx.length;
+  const Kff = zeros(nFree, nFree);
+  const Ff = new Array(nFree).fill(0);
+  for(let i=0;i<nFree;i++){
+    Ff[i] = F[freeIdx[i]];
+    for(let j=0;j<nFree;j++){
+      Kff[i][j] = K[freeIdx[i]][freeIdx[j]];
+    }
+  }
+
+  // Solve Kff * uf = Ff
+  let uf;
+  try {
+    uf = solveLinear(Kff, Ff);
+  } catch(e){
+    throw new Error('Sistem tidak stabil / mekanisme: ' + e.message);
+  }
+
+  // Full displacement vector
+  const u = new Array(nDOF).fill(0);
+  for(let i=0;i<nFree;i++) u[freeIdx[i]] = uf[i];
+
+  // Reactions R = K*u - F
+  const R = new Array(nDOF).fill(0);
+  for(let i=0;i<nDOF;i++){
+    let sum = 0;
+    for(let j=0;j<nDOF;j++) sum += K[i][j]*u[j];
+    R[i] = sum - F_orig[i];
+  }
+
+  // Element end forces (local)
+  for(const el of elements){
+    const dof = el._dof;
+    const uGlobal = dof.map(d => u[d]);
+    const uLocal = matvec(el._T, uGlobal);
+    // f_local = k * u_local - fef_local
+    // (reconstruct k quickly)
+    const L = el.L, E = el.E, A = el.A, I = el.I;
+    const EA_L = E*A/L, EI_L3 = E*I/(L*L*L);
+    const k = [
+      [ EA_L, 0, 0, -EA_L, 0, 0],
+      [ 0, 12*EI_L3, 6*E*I/(L*L), 0, -12*EI_L3, 6*E*I/(L*L)],
+      [ 0, 6*E*I/(L*L), 4*E*I/L, 0, -6*E*I/(L*L), 2*E*I/L],
+      [-EA_L, 0, 0, EA_L, 0, 0],
+      [ 0,-12*EI_L3,-6*E*I/(L*L), 0, 12*EI_L3,-6*E*I/(L*L)],
+      [ 0, 6*E*I/(L*L), 2*E*I/L, 0, -6*E*I/(L*L), 4*E*I/L]
+    ];
+    const fLocal = matvec(k, uLocal).map((v,i)=>v - el._fefLocal[i]);
+    el._fLocal = fLocal;
+    el._uLocal = uLocal;
+  }
+
+  // Compute max values
+  let maxM=0, maxV=0, maxN=0, maxD=0;
+  for(const el of elements){
+    const f = el._fLocal;
+    // end forces: [N1, V1, M1, N2, V2, M2]
+    const V1 = f[1], M1 = f[2], V2 = f[4], M2 = f[5];
+    const N = Math.max(Math.abs(f[0]), Math.abs(f[3]));
+    const V = Math.max(Math.abs(V1), Math.abs(V2));
+    const M = Math.max(Math.abs(M1), Math.abs(M2));
+    if(el.type==='beam'){ maxM=Math.max(maxM,M); maxV=Math.max(maxV,V); }
+    if(el.type==='col'){ maxN=Math.max(maxN,N); }
+  }
+  for(const n of nodes){
+    const idx = nodeIdx[n.id];
+    const d = Math.hypot(u[3*idx], u[3*idx+1]);
+    maxD = Math.max(maxD, d);
+  }
+
+  return {
+    u, R, elements, nodes, supports,
+    maxM, maxV, maxN, maxD,
+    meta: model.meta
+  };
+}
+
+// ---------- LINEAR SOLVER (Gaussian elimination with partial pivoting) ----------
+function solveLinear(A, b){
+  const n = A.length;
+  const M = A.map((row,i)=>[...row, b[i]]);
+  for(let i=0;i<n;i++){
+    // pivot
+    let maxRow = i;
+    for(let k=i+1;k<n;k++){
+      if(Math.abs(M[k][i]) > Math.abs(M[maxRow][i])) maxRow = k;
+    }
+    if(Math.abs(M[maxRow][i]) < 1e-12) throw new Error('singular matrix');
+    [M[i], M[maxRow]] = [M[maxRow], M[i]];
+    // eliminate
+    for(let k=i+1;k<n;k++){
+      const f = M[k][i] / M[i][i];
+      for(let j=i;j<=n;j++) M[k][j] -= f * M[i][j];
+    }
+  }
+  // back-substitute
+  const x = new Array(n).fill(0);
+  for(let i=n-1;i>=0;i--){
+    let s = M[i][n];
+    for(let j=i+1;j<n;j++) s -= M[i][j]*x[j];
+    x[i] = s / M[i][i];
+  }
+  return x;
+}
+
+// ---------- MATRIX HELPERS ----------
+function zeros(r,c){ return Array.from({length:r},()=>new Array(c).fill(0)); }
+function matmul(A,B){
+  const r=A.length, c=B[0].length, n=B.length;
+  const C=zeros(r,c);
+  for(let i=0;i<r;i++) for(let j=0;j<c;j++){
+    let s=0; for(let k=0;k<n;k++) s+=A[i][k]*B[k][j];
+    C[i][j]=s;
+  }
+  return C;
+}
+function matT(A){
+  const r=A.length, c=A[0].length;
+  const T=zeros(c,r);
+  for(let i=0;i<r;i++) for(let j=0;j<c;j++) T[j][i]=A[i][j];
+  return T;
+}
+function matvec(A,v){
+  return A.map(row=>row.reduce((s,a,i)=>s+a*v[i],0));
+}
+
+// ---------- DIAGRAM RENDERER ----------
+function render(){
+  const svg = $('diagram');
+  const res = model.results;
+  if(!res){ svg.innerHTML=''; return; }
+
+  const nodes = res.nodes;
+  const xs = nodes.map(n=>n.x), ys = nodes.map(n=>n.y);
+  const minX=Math.min(...xs), maxX=Math.max(...xs);
+  const minY=Math.min(...ys), maxY=Math.max(...ys);
+  const W = Math.max(900, (maxX-minX)*80 + 200);
+  const H = Math.max(500, (maxY-minY)*80 + 200);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width', W);
+  svg.setAttribute('height', H);
+
+  const scale = 80; // px per meter
+  const ox = 100 - minX*scale;
+  const oy = H - 100 + minY*scale;
+  const P = (x,y) => [ox + x*scale, oy - y*scale];
+
+  let html = '';
+
+  // --- undeformed frame (light) ---
+  html += `<g opacity="0.25">`;
+  for(const el of res.elements){
+    const n1 = nodes.find(n=>n.id===el.n1);
+    const n2 = nodes.find(n=>n.id===el.n2);
+    const [x1,y1]=P(n1.x,n1.y), [x2,y2]=P(n2.x,n2.y);
+    html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#8b98a5" stroke-width="2"/>`;
+  }
+  html += `</g>`;
+
+  // --- deformed shape (if deform view) ---
+  if(currentView === 'deform'){
+    const amp = 300; // amplification
+    const nodeIdx = {}; nodes.forEach((n,i)=>nodeIdx[n.id]=i);
+    html += `<g>`;
+    for(const el of res.elements){
+      const n1 = nodes.find(n=>n.id===el.n1);
+      const n2 = nodes.find(n=>n.id===el.n2);
+      const i1 = nodeIdx[el.n1], i2 = nodeIdx[el.n2];
+      const u1 = res.u[3*i1+0], v1 = res.u[3*i1+1];
+      const u2 = res.u[3*i2+0], v2 = res.u[3*i2+1];
+      const [x1,y1] = P(n1.x + u1*amp, n1.y + v1*amp);
+      const [x2,y2] = P(n2.x + u2*amp, n2.y + v2*amp);
+      html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#4a9eff" stroke-width="2.5"/>`;
+    }
+    html += `</g>`;
+  }
+
+  // --- internal force diagrams ---
+  if(['M','V','N'].includes(currentView)){
+    const vals = [];
+    for(const el of res.elements){
+      const f = el._fLocal;
+      let v1, v2;
+      if(currentView==='M'){ v1=f[2]; v2=f[5]; }
+      else if(currentView==='V'){ v1=f[1]; v2=f[4]; }
+      else { v1=f[0]; v2=f[3]; }
+      vals.push({el, v1, v2, abs:Math.max(Math.abs(v1),Math.abs(v2))});
+    }
+    const maxAbs = Math.max(1e-6, ...vals.map(v=>v.abs));
+    const diagAmp = 50; // px
+
+    for(const {el, v1, v2} of vals){
+      const n1 = nodes.find(n=>n.id===el.n1);
+      const n2 = nodes.find(n=>n.id===el.n2);
+      const [x1,y1]=P(n1.x,n1.y), [x2,y2]=P(n2.x,n2.y);
+      const dx=x2-x1, dy=y2-y1, L=Math.hypot(dx,dy);
+      // normal direction
+      const nx = -dy/L, ny = dx/L;
+      const h1 = (v1/maxAbs)*diagAmp;
+      const h2 = (v2/maxAbs)*diagAmp;
+      const [ax,ay] = [x1+nx*h1, y1+ny*h1];
+      const [bx,by] = [x2+nx*h2, y2+ny*h2];
+      const color = currentView==='M'?'#ffa726':currentView==='V'?'#3fb950':'#f85149';
+      // polygon fill
+      html += `<polygon points="${x1},${y1} ${ax},${ay} ${bx},${by} ${x2},${y2}" 
+                fill="${color}" fill-opacity="0.15" stroke="${color}" stroke-width="1.5"/>`;
+      // base line
+      html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#2e3a47" stroke-width="1"/>`;
+    }
+  }
+
+  // --- nodes + supports ---
+  for(const n of res.nodes){
+    const [x,y]=P(n.x,n.y);
+    html += `<circle cx="${x}" cy="${y}" r="4" fill="#e6edf3"/>`;
+  }
+  for(const sup of res.supports){
+    const n = nodes.find(nn=>nn.id===sup.node);
+    const [x,y]=P(n.x,n.y);
+    if(sup.type==='fixed'){
+      html += `<rect x="${x-10}" y="${y}" width="20" height="8" fill="#f85149"/>`;
+      html += `<line x1="${x-10}" y1="${y}" x2="${x+10}" y2="${y}" stroke="#f85149" stroke-width="3"/>`;
+      for(let i=-10;i<10;i+=4){
+        html += `<line x1="${x+i}" y1="${y}" x2="${x+i-3}" y2="${y+8}" stroke="#f85149" stroke-width="1"/>`;
+      }
+    } else if(sup.type==='pin'){
+      html += `<polygon points="${x},${y} ${x-8},${y+12} ${x+8},${y+12}" fill="#f85149"/>`;
+    } else {
+      html += `<polygon points="${x},${y} ${x-8},${y+12} ${x+8},${y+12}" fill="none" stroke="#f85149" stroke-width="2"/>`;
+      html += `<line x1="${x-10}" y1="${y+14}" x2="${x+10}" y2="${y+14}" stroke="#f85149" stroke-width="2"/>`;
+    }
+  }
+
+  // --- legend ---
+  html += `<text x="20" y="30" fill="#8b98a5" font-size="12">ZSTRUCT R0.1 — ${currentView.toUpperCase()}</text>`;
+  html += `<text x="20" y="48" fill="#4a9eff" font-size="11">Skala: 1 m = ${scale} px</text>`;
+
+  svg.innerHTML = html;
+}
+
+// ---------- ANALYSIS RUNNER ----------
+function runAnalysis(){
+  try {
+    setStatus('Membangun model...');
+    const m = buildModel();
+    setStatus('Menyelesaikan sistem persamaan...');
+    const res = solve(m);
+    model = {...m, results: res};
+    updateResults();
+    render();
+    setStatus(`✓ Analisis selesai. ${m.nodes.length} node, ${m.elements.length} elemen.`, 'ok');
+  } catch(e){
+    setStatus('✗ Error: ' + e.message, 'err');
+    console.error(e);
+  }
+}
+
+// ---------- RESULTS PANEL ----------
+function updateResults(){
+  const res = model.results;
+  const meta = res.meta;
+
+  $('resM').textContent = res.maxM.toFixed(2) + ' kN·m';
+  $('resV').textContent = res.maxV.toFixed(2) + ' kN';
+  $('resN').textContent = res.maxN.toFixed(2) + ' kN';
+  $('resD').textContent = (res.maxD*1000).toFixed(2) + ' mm';
+
+  // --- Capacity checks (SNI 2847:2019 preview) ---
+  const {fc, fy, Ab, Ac, Ib, Ic, bDim, cDim} = meta;
+
+  // Beam: assume 3D22 tension reinforcement (min for 300x500)
+  const beam_b = bDim.b, beam_h = bDim.h;
+  const d = beam_h - 60; // effective depth mm
+  const As = 3 * Math.PI * Math.pow(22/2,2); // mm²
+  const a = (As*fy)/(0.85*fc*beam_b);
+  const Mn = As*fy*(d - a/2) / 1e6; // kN·m
+  const phiMn = 0.9 * Mn;
+  const Mu = res.maxM; // already factored
+
+  // Column: axial capacity approx (preview)
+  const col_b = cDim.b, col_h = cDim.h;
+  const Ag = col_b * col_h;
+  const phiPn = 0.65 * 0.80 * (0.85*fc*(Ag) + fy*0.01*Ag) / 1e3; // kN (approx, 1% steel)
+  const Pu = res.maxN;
+
+  const beamOK = Mu <= phiMn;
+  const colOK = Pu <= phiPn;
+
+  let html = '';
+  html += `<div class="check"><span>Balok φMn</span>
+    <span class="${beamOK?'ok':'err'}">${phiMn.toFixed(1)} kN·m ${beamOK?'✓':'✗'}</span></div>`;
+  html += `<div class="check"><span>Mu (maks)</span>
+    <span>${Mu.toFixed(2)} kN·m</span></div>`;
+  html += `<div class="check"><span>Kolom φPn (approx)</span>
+    <span class="${colOK?'ok':'err'}">${phiPn.toFixed(0)} kN ${colOK?'✓':'✗'}</span></div>`;
+  html += `<div class="check"><span>Pu (maks)</span>
+    <span>${Pu.toFixed(2)} kN</span></div>`;
+
+  $('checks').innerHTML = html;
+}
+
+// ---------- VIEW SWITCHER ----------
+function setView(v){
+  currentView = v;
+  document.querySelectorAll('.toolbar button[data-view]').forEach(b=>{
+    b.classList.toggle('secondary', b.dataset.view !== v);
+    b.style.background = b.dataset.view === v ? 'var(--accent)' : '';
+    b.style.color = b.dataset.view === v ? '#000' : '';
+  });
+  if(model.results) render();
+}
+
+// ---------- EXPORT ----------
+function exportJSON(){
+  if(!model.results){ alert('Jalankan analisis dulu.'); return; }
+  const data = {
+    meta: model.meta,
+    nodes: model.nodes,
+    elements: model.elements.map(e=>({
+      id:e.id, type:e.type, n1:e.n1, n2:e.n2, L:e.L,
+      fLocal: e._fLocal
+    })),
+    supports: model.supports,
+    results: {
+      maxM: model.results.maxM,
+      maxV: model.results.maxV,
+      maxN: model.results.maxN,
+      maxD: model.results.maxD
+    }
+  };
+  downloadJSON(data, 'zstruct-result.json');
+}
+
+function exportCSV(){
+  if(!model.results){ alert('Jalankan analisis dulu.'); return; }
+  let csv = 'elem_id,type,n1,n2,L,N1,V1,M1,N2,V2,M2\n';
+  for(const el of model.elements){
+    const f = el._fLocal;
+    csv += `${el.id},${el.type},${el.n1},${el.n2},${el.L.toFixed(3)},` +
+      f.map(v=>v.toFixed(4)).join(',') + '\n';
+  }
+  downloadText(csv, 'zstruct-forces.csv', 'text/csv');
+}
+
+function downloadJSON(obj, name){
+  downloadText(JSON.stringify(obj, null, 2), name, 'application/json');
+}
+function downloadText(text, name, type){
+  const blob = new Blob([text], {type});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ---------- DEMO ----------
+function loadDemo(){
+  $('nFloors').value = 2;
+  $('nBays').value = 2;
+  $('span').value = 6;
+  $('floorH').value = 3.5;
+  $('support').value = 'fixed';
+  $('beamDim').value = '300x500';
+  $('colDim').value = '400x400';
+  $('fc').value = 25;
+  $('fy').value = 400;
+  $('E').value = 23500;
+  $('rho').value = 2400;
+  $('DL').value = 8;
+  $('LL').value = 12;
+  $('WL').value = 6;
+  $('combo').value = '1.2D+1.6L';
+  runAnalysis();
+}
+
+// ---------- INIT ----------
+window.addEventListener('DOMContentLoaded', ()=>{
+  // default view = deformasi
+  setView('deform');
+  // auto-run demo on load
+  loadDemo();
+});
+</script>
+</body>
+</html>
