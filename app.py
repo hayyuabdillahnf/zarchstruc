@@ -389,8 +389,8 @@ with tab_beton:
                 flex = design_beam_flexure(FlexureInputRC(b_rc, h_rc, fc_rc, fy_rc, Mu_rc, cover_rc, 10, 22))
                 shear = design_beam_shear(ShearInput(b_rc, h_rc, fc_rc, fy_rc, Vu_rc, flex.d_mm, 10, 2)) if flex.d_mm > 0 else None
             ok = flex.status == 'OK' and shear is not None and shear.status == 'OK'
-            bars_text = f"{flex.bars['n']}D{flex.bars['d']}" if flex.bars else "Tidak tersedia"
-            links_text = f"D10-{int(shear.s_used_mm)}" if shear is not None and shear.status == 'OK' else "Tidak tersedia"
+            bars_text = f"{flex.bars['n']}D{flex.bars['d']}" if ok and flex.bars else "Tidak tersedia"
+            links_text = f"D10-{int(shear.s_used_mm)}" if ok else "Tidak tersedia"
             if ok:
                 st.success(f"OK (preliminary) — {bars_text} + {links_text}")
             else:
@@ -412,7 +412,7 @@ with tab_beton:
             # Replace the current RC result instead of retaining a stale OK when dimensions change.
             st.session_state['results'] = [r for r in st.session_state['results'] if r.get('type') != 'beam_rc']
             add_result({
-                'type': 'beam_rc', 'title': f'Balok Beton {int(b_rc)}x{int(h_rc)}',
+                'type': 'beam_rc', 'title': f'Balok Beton {int(b_rc)}×{int(h_rc)}',
                 'inputs': {'Bentang': L_rc, "f'c": fc_rc, 'fy': fy_rc, 'Beban': w_rc},
                 'outputs': {'Tulangan': bars_text, 'Sengkang': links_text,
                             'φMn': f'{flex.phiMn_kNm:.1f}', 'φVn': f'{shear.phiVn_kN:.1f}' if shear else 'Tidak tersedia'},
