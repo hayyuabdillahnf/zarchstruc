@@ -1,10 +1,11 @@
 import io
+from pathlib import Path
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 from engine.drawing.export import export_to_excel, export_to_pdf
 
 def test_app_default_and_rc_ng_export():
-    app=AppTest.from_file("app.py", default_timeout=90)
+    app=AppTest.from_file(Path(__file__).resolve().parents[1]/"app.py", default_timeout=90)
     app.run()
     assert not app.exception
     app.button(key="btn_start").click().run()

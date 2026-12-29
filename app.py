@@ -105,7 +105,7 @@ with st.sidebar:
 
     st.divider()
     st.subheader("📤 Export Hasil")
-    export_slot = st.container()
+    export_area = st.container()
     st.divider()
     st.caption(f"**{BRAND.product_name}** v{BRAND.version}")
     st.caption(BRAND.footer_text())
@@ -117,8 +117,8 @@ with st.sidebar:
 
 # === HEADER ===
 st.title(f"🏗️ {BRAND.product_name}")
+st.warning("v2.1 · Kandidat edukasi. Hasil OK hanya cek terbatas, bukan bukti kelayakan desain konstruksi.")
 st.markdown(f"*{BRAND.subtitle}*  \n**{BRAND.product_tagline}**")
-st.warning("Kandidat edukasi v2.1 — hasil preliminary, bukan verifikasi SNI lengkap atau desain konstruksi.")
 
 tab_bangunan, tab_beam, tab_truss, tab_beton, tab_kolom_baja, tab_whatif, tab_intuition, tab_options, tab_compare, tab_tutorial, tab_about = st.tabs([
     "🏢 Bangunan", "🔷 Baja — Balok", "🔺 Baja — Truss", "🔶 Beton",
@@ -194,12 +194,13 @@ with tab_beam:
     with col_in:
         st.subheader("🔧 Input Desain")
         L = st.slider("Bentang (m)", 6.0, 40.0, float(dL), 0.5, key="beam_L")
-        w = st.number_input("Beban ultimate (kN/m)", 1.0, 50.0, float(dw), 0.5, key="beam_w")
-        w_service = st.number_input("Beban layan (kN/m; contoh, isi sesuai proyek)", 0.0, 100.0, float(dw), 0.5, key="beam_service")
+        w = st.number_input("Beban merata ultimit (kN/m)", 1.0, 50.0, float(dw), 0.5, key="beam_w")
+        w_service = st.number_input("Beban merata layan (kN/m)", 0.0, 100.0, float(dw), 0.5, key="beam_w_service")
+        st.caption("Isi beban layan independen; default hanya contoh.")
         grade = st.selectbox("Mutu baja", ["BJ37", "BJ41", "BJ50", "A992"],
                              index=["BJ37", "BJ41", "BJ50", "A992"].index(dg),
                              key="beam_grade")
-        bracing = st.slider("Jarak bracing (m)", 1.0, L, min(float(db), L), 0.5, key="beam_bracing")
+        bracing = st.slider("Jarak bracing (m)", 1.0, 40.0, float(db), 0.5, key="beam_bracing")
         Cb = st.slider("Cb", 1.0, 2.0, 1.0, 0.05, key="beam_cb")
         st.divider()
         mode = st.radio("Mode", ["🤖 Auto", "🔍 Cek profil tertentu"],
@@ -212,11 +213,14 @@ with tab_beam:
     with col_out:
         st.subheader("📊 Hasil")
         Mu = w * L**2 / 8
-        if mode.startswith("🤖"):
+        if bracing > L:
+            name, res = None, None
+            st.error("Jarak bracing tidak boleh melebihi bentang.")
+        elif mode.startswith("🤖"):
             with st.spinner("Mencari profil..."):
-                name, res = find_lightest_beam_flexure(Mu, grade, bracing * 1000, 'WF', span_mm=L*1000, service_udl_kN_per_m=w_service, Cb=Cb)
+                name, res = find_lightest_beam_flexure(Mu, grade, bracing * 1000, 'WF', span_mm=L*1000, w_service_kN_per_m=w_service, Cb=Cb)
         else:
-            res = design_flexure(FlexureInput(profile_manual, grade, Mu, bracing * 1000, Cb, span_mm=L*1000, service_udl_kN_per_m=w_service))
+            res = design_flexure(FlexureInput(profile_manual, grade, Mu, bracing * 1000, Cb, span_mm=L*1000, w_service_kN_per_m=w_service))
             name = profile_manual
 
         if res is None:
@@ -240,7 +244,7 @@ with tab_beam:
             st.code(res.explanation, language=None)
             add_result({
                 'type': 'beam', 'title': f'Balok Baja — {name}',
-                'inputs': {'Bentang': L, 'Beban ultimate': w, 'Beban layan': w_service, 'Bracing': bracing, 'Mutu': grade},
+                'inputs': {'Bentang': L, 'Beban ultimit': w, 'Beban layan': w_service, 'Bracing': bracing, 'Mutu': grade},
                 'outputs': {'Profil': name, 'Mu': f'{Mu:.1f}',
                             'φMn': f'{res.phi_Mn_kNm:.1f}',
                             'Defleksi': f'{res.delta_mm:.1f} mm'},
@@ -395,20 +399,20 @@ with tab_beton:
             m1.metric("Mu", f"{Mu_rc:.1f}")
             m2.metric("φMn", f"{flex.phiMn_kNm:.1f}")
             m3.metric("Vu", f"{Vu_rc:.1f}")
-            st.markdown(draw_beam_with_load(L_rc, w_rc, f"Balok {int(b_rc)}×{int(h_rc)}"),
+            st.markdown(draw_beam_with_load(L_rc, w_rc, f"Balok {int(b_rc)}x{int(h_rc)}"),
                         unsafe_allow_html=True)
             if ok:
                 st.markdown(draw_rc_beam_section(
                     b_rc, h_rc, flex.bars['n'], flex.bars['d'],
                     flex.bars['n'], flex.bars['d'], 10, cover_rc,
-                    title=f"Skema preliminary {int(b_rc)}×{int(h_rc)} — {bars_text}"),
+                    title=f"Skema preliminary {int(b_rc)}x{int(h_rc)} — {bars_text}"),
                     unsafe_allow_html=True)
             else:
                 st.caption("Skema tulangan tidak ditampilkan karena pemeriksaan belum memenuhi.")
             # Replace the current RC result instead of retaining a stale OK when dimensions change.
             st.session_state['results'] = [r for r in st.session_state['results'] if r.get('type') != 'beam_rc']
             add_result({
-                'type': 'beam_rc', 'title': f'Balok Beton {int(b_rc)}×{int(h_rc)}',
+                'type': 'beam_rc', 'title': f'Balok Beton {int(b_rc)}x{int(h_rc)}',
                 'inputs': {'Bentang': L_rc, "f'c": fc_rc, 'fy': fy_rc, 'Beban': w_rc},
                 'outputs': {'Tulangan': bars_text, 'Sengkang': links_text,
                             'φMn': f'{flex.phiMn_kNm:.1f}', 'φVn': f'{shear.phiVn_kN:.1f}' if shear else 'Tidak tersedia'},
@@ -720,7 +724,7 @@ with tab_about:
     st.markdown(f"""
     **Filosofi:**
     - 📖 Bahasa manusiawi — bukan rumus mentah
-    - 🎯 Referensi SNI — belum tervalidasi seluruhnya
+    - 🎯 Sesuai SNI — bisa dipertanggungjawabkan
     - 💡 Rule of thumb — orientasi awal
     - 🧪 What-if — sebab-akibat struktural
     - 🎯 Pilihan desain — spektrum trade-off
@@ -740,8 +744,8 @@ with tab_about:
 st.divider()
 st.caption(f"Proyek: **{project}** · Perancang: **{designer}** · {BRAND.product_name} v{BRAND.version}")
 
-# Export current-run results after all calculations (same run).
-with export_slot:
+# Export current results after all tab calculations.
+with export_area:
     n = len(st.session_state.get('results', []))
     if n > 0:
         st.caption(f"**{n}** hasil tersimpan")

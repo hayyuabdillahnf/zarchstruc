@@ -74,7 +74,7 @@ def _gen_beam_option(L_m, w, grade, bracing_m=None):
     best = None
     for name, prof in all_wf.items():
         try:
-            r = design_flexure(FlexureInput(name, grade, Mu, Lb_mm))
+            r = design_flexure(FlexureInput(name, grade, Mu, Lb_mm, span_mm=L_m*1000))
         except Exception:
             continue
         if r.status == 'OK':

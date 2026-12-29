@@ -145,7 +145,7 @@ def test_shear_overload():
 
 def test_steel_span_vs_bracing_and_load():
     p=next(iter(WF_PROFILES))
-    r=design_flexure(Steel(p,'BJ37',45,2000,span_mm=6000,service_udl_kN_per_m=7.2))
+    r=design_flexure(Steel(p,'BJ37',45,2000,span_mm=6000,w_service_kN_per_m=7.2))
     assert r.Vu_kN==30 and r.w_service_kN_per_m==7.2
     near(r.delta_mm,5*7.2*6000**4/(384*get_material('BJ37')['E']*get_profile(p).Ix_mm4))
     assert r.delta_limit_mm==25

@@ -1,6 +1,7 @@
 """Balok menerus (2–4 bentang) — metode Clapeyron (3 momen)."""
 from dataclasses import dataclass, asdict
 from typing import List
+import math
 import numpy as np
 
 
@@ -27,30 +28,47 @@ class ContinuousBeamResult:
 
 
 def analyze_continuous_beam(inp: ContinuousBeamInput) -> ContinuousBeamResult:
-    """Constant EI, simple end supports, identical downward UDL per span."""
-    spans, w = list(inp.spans_m), inp.w_kN_per_m
+    spans = inp.spans_m
+    w = inp.w_kN_per_m
     n = len(spans)
-    if not 2 <= n <= 4 or not np.all(np.isfinite(spans+[w])) or min(spans) <= 0 or w < 0:
-        raise ValueError("Perlu 2–4 bentang positif dan beban gravitasi finite >= 0")
-    # Coupled three-moment equations; M0=Mn=0.
-    A = np.zeros((n-1,n-1))
+
+    if n < 2:
+        raise ValueError("Minimal 2 bentang")
+    if n > 4:
+        raise ValueError("Maksimal 4 bentang untuk versi ini")
+
+    # Constant EI, simple end supports, no settlement, same downward UDL.
+    if not all(math.isfinite(L) and L > 0 for L in spans):
+        raise ValueError("Bentang harus positif dan finite")
+    if not math.isfinite(w) or w < 0:
+        raise ValueError("Beban UDL harus non-negatif (arah ke bawah)")
+    A = np.zeros((n-1, n-1))
     rhs = np.zeros(n-1)
     for j in range(n-1):
-        l,r = spans[j:j+2]
-        A[j,j] = 2*(l+r)
-        if j: A[j,j-1] = l
-        if j<n-2: A[j,j+1] = r
-        rhs[j] = -w*(l**3+r**3)/4
-    M = [0., *np.linalg.solve(A,rhs), 0.]
+        L1, L2 = spans[j:j+2]
+        A[j,j] = 2*(L1+L2)
+        if j > 0:
+            A[j,j-1] = L1
+        if j < n-2:
+            A[j,j+1] = L2
+        rhs[j] = -w*(L1**3+L2**3)/4
+    M = [0.0, *np.linalg.solve(A, rhs).tolist(), 0.0]
+
     V_left, V_right, M_max = [], [], []
-    for i,L in enumerate(spans):
-        ml,mr = M[i:i+2]
-        vl = w*L/2 + (mr-ml)/L
-        vr = w*L-vl
-        x = [0.,L]
-        if w and 0<vl/w<L: x.append(vl/w)
-        V_left.append(round(float(vl),2))
-        V_right.append(round(float(vr),2))
-        M_max.append(round(float(max(ml+vl*z-w*z*z/2 for z in x)),2))
-    return ContinuousBeamResult(spans,w,[round(float(m),2) for m in M],
-        V_left,V_right,M_max,n,'OK',f'Analisis balok menerus {n} bentang selesai')
+    for i, L in enumerate(spans):
+        ML, MR = M[i:i+2]
+        VL = w*L/2 + (MR-ML)/L
+        VR = w*L - VL
+        xs = [0.0, L]
+        if w and 0 < VL/w < L:
+            xs.append(VL/w)
+        M_max_span = max(ML+VL*x-w*x*x/2 for x in xs)
+        V_left.append(round(VL, 2))
+        V_right.append(round(VR, 2))
+        M_max.append(round(M_max_span, 2))
+
+    return ContinuousBeamResult(
+        spans, w, [round(m, 2) for m in M],
+        V_left, V_right, M_max, n,
+        'OK', f'Analisis balok menerus {n} bentang selesai'
+    )

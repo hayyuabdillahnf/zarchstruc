@@ -22,7 +22,10 @@ jobs:
           python -m compileall -q engine app.py brand.py tests
           python verify_all.py
       - name: Analytical benchmark and Streamlit smoke
-        run: python -m pytest -vv tests/test_engine_recovery.py tests/test_app_recovery.py
+        run: |
+          python -m pytest -vv tests/test_baseline.py tests/test_engine_extended.py tests/test_engine_recovery.py tests/test_app_recovery.py
+          python tests/legacy_streamlit_smoke.py
+          python tests/legacy_ui_exports.py
   opensees:
     runs-on: ubuntu-latest
     timeout-minutes: 10

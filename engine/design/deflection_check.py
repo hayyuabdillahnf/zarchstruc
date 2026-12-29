@@ -19,8 +19,8 @@ class DeflectionResult:
 
 
 def check_deflection(L_mm, delta_mm, limit_ratio=240):
-    if not all(math.isfinite(v) for v in (L_mm, delta_mm, limit_ratio)) or min(L_mm, limit_ratio) <= 0:
-        raise ValueError('Bentang dan limit harus positif; semua nilai finite')
+    if not all(math.isfinite(v) for v in (L_mm, delta_mm, limit_ratio)) or L_mm <= 0 or limit_ratio <= 0:
+        raise ValueError("Panjang, lendutan, dan rasio batas tidak valid")
     delta_mm = abs(delta_mm)
     limit_mm = L_mm / limit_ratio
     usage = delta_mm / limit_mm * 100
