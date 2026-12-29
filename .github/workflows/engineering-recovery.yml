@@ -5,6 +5,7 @@ on:
       - 'recovery/zarchstruc-v2.1*'
       - 'recovery/zarchstruc-v2.2*'
       - 'integration/zarchstruc-v5.0-a'
+      - 'release/v5.0-a-preview'
   workflow_dispatch:
 permissions:
   contents: read

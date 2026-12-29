@@ -6,6 +6,7 @@ from ui.navigation import PAGES,render_sidebar
 from ui.theme import inject_css
 from pathlib import Path
 st.set_page_config(page_title="ZARCHSTRUC v5.0-A Preview",page_icon="🏗️",layout="wide")
+st.warning("Public Preview — untuk pembelajaran, bukan untuk konstruksi. Hasil PASS hanya pemeriksaan terbatas; fitur dan pemeriksaan standar belum lengkap.")
 initialize()
 splash()
 category,mode=render_sidebar()
@@ -15,6 +16,5 @@ with st.sidebar:
 project,designer,export_area=project_sidebar()
 st.title("ZARCHSTRUC")
 st.caption("v5.0-A Preview · IZENTH LAB · Engine v2.2")
-st.warning("Kandidat edukasi — hasil PASS hanya pemeriksaan terbatas, bukan persetujuan konstruksi.")
 PAGES[category]()
 render_exports(project,designer,export_area)

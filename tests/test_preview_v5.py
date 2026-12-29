@@ -6,6 +6,7 @@ from brand import BRAND
 def test_preview_categories_and_gravity():
     app=AppTest.from_file(Path(__file__).resolve().parents[1]/"preview.py",default_timeout=90).run()
     assert not app.exception
+    assert any("Public Preview" in w.value and "bukan untuk konstruksi" in w.value for w in app.warning)
     app.button(key="btn_start").click().run()
     assert not app.exception
     assert BRAND.version=="5.0-A-preview"
@@ -13,6 +14,7 @@ def test_preview_categories_and_gravity():
     for page in PAGES:
         app.radio(key="preview_category").set_value(page).run()
         assert not app.exception, (page,[e.message for e in app.exception])
+        assert any("Public Preview" in w.value and "bukan untuk konstruksi" in w.value for w in app.warning), page
     app.radio(key="preview_theme").set_value("Light").run()
     assert not app.exception
     app.radio(key="preview_category").set_value("Loads").run()
